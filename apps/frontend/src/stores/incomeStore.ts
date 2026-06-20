@@ -1,13 +1,12 @@
 import { create } from 'zustand';
-import { Income } from '../types';
-import { incomeService } from '../services/incomeService';
+import { incomeService, type Income } from '../services/incomeService';
 
 interface IncomeStore {
   incomes: Income[];
   loading: boolean;
   error: string | null;
   fetchIncomes: () => Promise<void>;
-  addIncome: (income: Omit<Income, 'id' | 'createdAt' | 'updatedAt'>) => Promise<void>;
+  addIncome: (income: Omit<Income, 'id' | '_id' | 'createdAt' | 'updatedAt'>) => Promise<void>;
   updateIncome: (id: string, income: Partial<Income>) => Promise<void>;
   deleteIncome: (id: string) => Promise<void>;
 }

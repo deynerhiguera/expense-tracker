@@ -1,13 +1,12 @@
 import { create } from 'zustand';
-import { Expense } from '../types';
-import { expensesService } from '../services/expensesService';
+import { expensesService, type Expense } from '../services/expensesService';
 
 interface ExpenseStore {
   expenses: Expense[];
   loading: boolean;
   error: string | null;
   fetchExpenses: () => Promise<void>;
-  addExpense: (expense: Omit<Expense, 'id' | 'createdAt' | 'updatedAt'>) => Promise<void>;
+  addExpense: (expense: Omit<Expense, 'id' | '_id' | 'createdAt' | 'updatedAt'>) => Promise<void>;
   updateExpense: (id: string, expense: Partial<Expense>) => Promise<void>;
   deleteExpense: (id: string) => Promise<void>;
 }

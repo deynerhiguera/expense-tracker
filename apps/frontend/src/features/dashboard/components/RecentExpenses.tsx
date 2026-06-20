@@ -1,6 +1,6 @@
 import React from 'react';
 import { Card } from '../../../components/ui';
-import { Expense } from '../../../types';
+import { type Expense } from '../../../services/expensesService';
 
 interface RecentExpensesProps {
   expenses?: Expense[];

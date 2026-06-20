@@ -9,6 +9,7 @@ interface ExpenseStore {
   addExpense: (expense: Omit<Expense, 'id' | '_id' | 'createdAt' | 'updatedAt'>) => Promise<void>;
   updateExpense: (id: string, expense: Partial<Expense>) => Promise<void>;
   deleteExpense: (id: string) => Promise<void>;
+  refreshAll: () => Promise<void>;
 }
 
 export const useExpenseStore = create<ExpenseStore>((set) => ({
@@ -63,5 +64,10 @@ export const useExpenseStore = create<ExpenseStore>((set) => ({
     } catch (error) {
       set({ error: 'Failed to delete expense', loading: false });
     }
+  },
+
+  refreshAll: async () => {
+    const state = useExpenseStore.getState();
+    await state.fetchExpenses();
   },
 }));

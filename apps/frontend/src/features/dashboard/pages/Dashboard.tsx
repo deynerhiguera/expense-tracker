@@ -1,15 +1,15 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Card, Button } from '../../../components/ui';
 import { TrendingDown, DollarSign, TrendingUp } from 'lucide-react';
 import { useAnalyticsStore } from '../../../stores/analyticsStore';
 import { useExpenseStore } from '../../../stores/expenseStore';
-import { useIncomeStore } from '../../../stores/incomeStore';
 import { SummaryCard } from '../components/SummaryCard';
 import { ExpensesChart } from '../components/ExpensesChart';
 import { RecentExpenses } from '../components/RecentExpenses';
-import { Link } from 'react-router-dom';
+import { AddExpenseModal } from '../../../components/modals/AddExpenseModal';
 
 export const Dashboard: React.FC = () => {
+  const [showAddExpenseModal, setShowAddExpenseModal] = useState(false);
   const { summary, categoriesData, fetchMonthlySummary, fetchExpensesByCategory } = useAnalyticsStore();
   const { expenses, fetchExpenses } = useExpenseStore();
 
@@ -18,7 +18,7 @@ export const Dashboard: React.FC = () => {
     fetchMonthlySummary(currentDate);
     fetchExpensesByCategory(currentDate);
     fetchExpenses();
-  }, []);
+  }, [fetchMonthlySummary, fetchExpensesByCategory, fetchExpenses]);
 
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat('es-CO', {
@@ -36,9 +36,7 @@ export const Dashboard: React.FC = () => {
           <h2 className="text-3xl font-bold text-gray-900">Bienvenido</h2>
           <p className="text-gray-600 mt-1">Aquí está el resumen de tus finanzas</p>
         </div>
-        <Link to="/expenses/add">
-          <Button>+ Agregar Gasto</Button>
-        </Link>
+        <Button onClick={() => setShowAddExpenseModal(true)}>+ Agregar Gasto</Button>
       </div>
 
       {/* Summary Cards */}
@@ -89,6 +87,12 @@ export const Dashboard: React.FC = () => {
 
       {/* Recent Expenses */}
       <RecentExpenses expenses={expenses.slice(0, 10)} />
+
+      {/* Add Expense Modal */}
+      <AddExpenseModal
+        isOpen={showAddExpenseModal}
+        onClose={() => setShowAddExpenseModal(false)}
+      />
     </div>
   );
 };

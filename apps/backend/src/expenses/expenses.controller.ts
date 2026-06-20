@@ -22,6 +22,18 @@ export class ExpensesController {
     return this.expensesService.create(userId, createExpenseDto);
   }
 
+  @Get('monthly/total')
+  monthlyTotal(@Query('date') date: string) {
+    const userId = 'test-user';
+    return this.expensesService.getMonthlyTotal(userId, new Date(date));
+  }
+
+  @Get('monthly/category')
+  monthlyByCategory(@Query('date') date: string) {
+    const userId = 'test-user';
+    return this.expensesService.getByCategory(userId, new Date(date));
+  }
+
   @Get()
   findAll() {
     const userId = 'test-user';
@@ -47,17 +59,5 @@ export class ExpensesController {
   remove(@Param('id') id: string) {
     const userId = 'test-user';
     return this.expensesService.remove(id, userId);
-  }
-
-  @Get('monthly/total')
-  monthlyTotal(@Query('date') date: string) {
-    const userId = 'test-user';
-    return this.expensesService.getMonthlyTotal(userId, new Date(date));
-  }
-
-  @Get('monthly/category')
-  monthlyByCategory(@Query('date') date: string) {
-    const userId = 'test-user';
-    return this.expensesService.getByCategory(userId, new Date(date));
   }
 }

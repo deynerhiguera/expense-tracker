@@ -41,7 +41,10 @@ export class ExpensesService {
     const startOfMonth = new Date(date.getFullYear(), date.getMonth(), 1);
     const endOfMonth = new Date(date.getFullYear(), date.getMonth() + 1, 1);
 
-    return this.expenseModel.aggregate([
+    const result = await this.expenseModel.aggregate<{
+      _id: null;
+      total: number;
+    }>([
       {
         $match: {
           userId,
@@ -50,6 +53,7 @@ export class ExpensesService {
       },
       { $group: { _id: null, total: { $sum: '$amount' } } },
     ]);
+    return result[0] || { _id: null, total: 0 };
   }
 
   async getByCategory(userId: string, date: Date) {

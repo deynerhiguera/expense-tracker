@@ -1,0 +1,75 @@
+import { Injectable } from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
+import { Model } from 'mongoose';
+import { Expense } from './schemas/expense.schema';
+import { CreateExpenseDto } from './dto/create-expense.dto';
+import { UpdateExpenseDto } from './dto/update-expense.dto';
+
+@Injectable()
+export class ExpensesService {
+  constructor(@InjectModel(Expense.name) private expenseModel: Model<Expense>) {}
+
+  async create(userId: string, createExpenseDto: CreateExpenseDto) {
+    const expense = new this.expenseModel({
+      ...createExpenseDto,
+      userId,
+    });
+    return expense.save();
+  }
+
+  async findAll(userId: string) {
+    return this.expenseModel.find({ userId }).sort({ date: -1 });
+  }
+
+  async findOne(id: string, userId: string) {
+    return this.expenseModel.findOne({ _id: id, userId });
+  }
+
+  async update(id: string, userId: string, updateExpenseDto: UpdateExpenseDto) {
+    return this.expenseModel.findOneAndUpdate(
+      { _id: id, userId },
+      updateExpenseDto,
+      { new: true },
+    );
+  }
+
+  async remove(id: string, userId: string) {
+    return this.expenseModel.findOneAndDelete({ _id: id, userId });
+  }
+
+  async getMonthlyTotal(userId: string, date: Date) {
+    const startOfMonth = new Date(date.getFullYear(), date.getMonth(), 1);
+    const endOfMonth = new Date(date.getFullYear(), date.getMonth() + 1, 1);
+
+    return this.expenseModel.aggregate([
+      {
+        $match: {
+          userId,
+          date: { $gte: startOfMonth, $lt: endOfMonth },
+        },
+      },
+      { $group: { _id: null, total: { $sum: '$amount' } } },
+    ]);
+  }
+
+  async getByCategory(userId: string, date: Date) {
+    const startOfMonth = new Date(date.getFullYear(), date.getMonth(), 1);
+    const endOfMonth = new Date(date.getFullYear(), date.getMonth() + 1, 1);
+
+    return this.expenseModel.aggregate([
+      {
+        $match: {
+          userId,
+          date: { $gte: startOfMonth, $lt: endOfMonth },
+        },
+      },
+      {
+        $group: {
+          _id: '$category',
+          total: { $sum: '$amount' },
+          count: { $sum: 1 },
+        },
+      },
+    ]);
+  }
+}

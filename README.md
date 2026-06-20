@@ -12,8 +12,6 @@ apps/
 ├── frontend/   (React + Vite)
 └── backend/    (NestJS)
 
-
-
 ## Getting Started
 1. Run `npm install`
 2. Create `.env` files

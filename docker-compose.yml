@@ -1,0 +1,23 @@
+version: '3.8'
+
+services:
+  mongodb:
+    image: mongo:7
+    container_name: expensive-tracker-mongo
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: root
+      MONGO_INITDB_ROOT_PASSWORD: password
+      MONGO_INITDB_DATABASE: expensive-tracker
+    volumes:
+      - mongo_data:/data/db
+    networks:
+      - expensive-tracker-network
+
+volumes:
+  mongo_data:
+
+networks:
+  expensive-tracker-network:
+    driver: bridge

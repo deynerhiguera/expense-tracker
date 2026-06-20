@@ -1,0 +1,15 @@
+{
+  "name": "expensive-tracker",
+  "version": "1.0.0",
+  "description": "Personal expense tracker - Learn & Deploy",
+  "private": true,
+  "workspaces": [
+    "apps/backend",
+    "apps/frontend"
+  ],
+  "scripts": {
+    "install-all": "npm install",
+    "dev": "npm run dev --workspaces",
+    "build": "npm run build --workspaces"
+  }
+}

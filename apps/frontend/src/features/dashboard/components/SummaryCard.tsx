@@ -1,9 +1,8 @@
 import React from 'react';
 import { Card } from '../../../components/ui';
-import { LucideIcon } from 'lucide-react';
 
 interface SummaryCardProps {
-  icon: LucideIcon;
+  icon: React.ComponentType<{ size?: number; className?: string }>;
   label: string;
   amount: string;
   color: string;

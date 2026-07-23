@@ -23,6 +23,7 @@ export const useIncomeStore = create<IncomeStore>((set) => ({
       set({ incomes: data, loading: false });
     } catch (error) {
       set({ error: 'Failed to fetch incomes', loading: false });
+      throw error;
     }
   },
 
@@ -36,6 +37,7 @@ export const useIncomeStore = create<IncomeStore>((set) => ({
       }));
     } catch (error) {
       set({ error: 'Failed to add income', loading: false });
+      throw error;
     }
   },
 
@@ -44,11 +46,14 @@ export const useIncomeStore = create<IncomeStore>((set) => ({
     try {
       const updated = await incomeService.update(id, income);
       set((state) => ({
-        incomes: state.incomes.map((i) => (i.id === id ? updated : i)),
+        incomes: state.incomes.map((i) =>
+          (i.id ?? i._id) === id ? updated : i
+        ),
         loading: false,
       }));
     } catch (error) {
       set({ error: 'Failed to update income', loading: false });
+      throw error;
     }
   },
 
@@ -57,11 +62,12 @@ export const useIncomeStore = create<IncomeStore>((set) => ({
     try {
       await incomeService.delete(id);
       set((state) => ({
-        incomes: state.incomes.filter((i) => i.id !== id),
+        incomes: state.incomes.filter((i) => (i.id ?? i._id) !== id),
         loading: false,
       }));
     } catch (error) {
       set({ error: 'Failed to delete income', loading: false });
+      throw error;
     }
   },
 }));

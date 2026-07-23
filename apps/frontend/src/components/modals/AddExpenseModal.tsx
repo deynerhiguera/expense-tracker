@@ -1,22 +1,54 @@
 import React, { useState } from 'react';
-import { Card, Button, Input } from '../ui';
-import { X } from 'lucide-react';
+import { X, Check } from 'lucide-react';
+import { Button, Input, CategorySelect } from '../ui';
 import { useExpenseStore } from '../../stores/expenseStore';
-import { useAnalyticsStore } from '../../stores/analyticsStore';
+import { formatAmountInput, parseAmountInput } from '../../utils/format';
 
 interface AddExpenseModalProps {
   isOpen: boolean;
   onClose: () => void;
 }
 
+const Toggle: React.FC<{ value: boolean; onChange: (v: boolean) => void }> = ({
+  value,
+  onChange,
+}) => (
+  <div className="flex items-center gap-2">
+    <button
+      type="button"
+      onClick={() => onChange(true)}
+      className={`mono text-xs px-3 py-1.5 rounded-md transition-colors flex items-center gap-1 ${
+        value
+          ? 'bg-emerald-600 text-white border border-emerald-600'
+          : 'bg-white text-zinc-600 border border-zinc-200 hover:border-emerald-300'
+      }`}
+    >
+      <Check size={11} />
+      paid
+    </button>
+    <button
+      type="button"
+      onClick={() => onChange(false)}
+      className={`mono text-xs px-3 py-1.5 rounded-md transition-colors flex items-center gap-1 ${
+        !value
+          ? 'bg-rose-600 text-white border border-rose-600'
+          : 'bg-white text-zinc-600 border border-zinc-200 hover:border-rose-300'
+      }`}
+    >
+      ◷
+      unpaid
+    </button>
+  </div>
+);
+
 export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({ isOpen, onClose }) => {
   const { addExpense } = useExpenseStore();
-  const { fetchMonthlySummary, fetchExpensesByCategory, fetchExpenses } = useAnalyticsStore();
   const [formData, setFormData] = useState({
     description: '',
     amount: '',
     category: '',
     date: new Date().toISOString().split('T')[0],
+    paid: false,
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -25,7 +57,7 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({ isOpen, onClos
     const { name, value } = e.target;
     setFormData((prev) => ({
       ...prev,
-      [name]: value,
+      [name]: name === 'amount' ? formatAmountInput(value) : value,
     }));
   };
 
@@ -34,7 +66,7 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({ isOpen, onClos
     setError(null);
 
     if (!formData.description || !formData.amount || !formData.category || !formData.date) {
-      setError('Todos los campos son requeridos');
+      setError('All fields are required');
       return;
     }
 
@@ -42,26 +74,21 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({ isOpen, onClos
     try {
       await addExpense({
         description: formData.description,
-        amount: parseFloat(formData.amount),
+        amount: parseAmountInput(formData.amount),
         category: formData.category,
         date: formData.date,
-        paid: true,
+        paid: formData.paid,
       });
-      const currentDate = new Date().toISOString();
-      await Promise.all([
-        fetchMonthlySummary(currentDate),
-        fetchExpensesByCategory(currentDate),
-        fetchExpenses(),
-      ]);
       setFormData({
         description: '',
         amount: '',
         category: '',
         date: new Date().toISOString().split('T')[0],
+        paid: false,
       });
       onClose();
     } catch (err) {
-      setError('Error al guardar el gasto');
+      setError(err instanceof Error ? err.message : 'Failed to save expense');
     } finally {
       setLoading(false);
     }
@@ -70,64 +97,87 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({ isOpen, onClos
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-      <Card className="w-full max-w-2xl mx-4">
-        <div className="flex items-center justify-between mb-6">
-          <h2 className="text-2xl font-bold text-gray-900">Agregar Gasto</h2>
+    <div className="fixed inset-0 bg-zinc-900/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+      <div className="bg-white border border-zinc-200 rounded-lg overflow-hidden w-full max-w-lg shadow-xl">
+        <div className="window-chrome flex items-center justify-between px-4 py-2">
+          <div className="flex items-center gap-2">
+            <span className="dot bg-rose-400" />
+            <span className="dot bg-amber-400" />
+            <span className="dot bg-emerald-400" />
+            <span className="mono text-xs text-zinc-500 ml-2">
+              new-expense.json
+            </span>
+          </div>
           <button
             onClick={onClose}
-            className="text-gray-500 hover:text-gray-700"
+            className="text-zinc-500 hover:text-zinc-900"
           >
-            <X size={24} />
+            <X size={16} />
           </button>
         </div>
-
-        <form onSubmit={handleSubmit} className="space-y-4">
-          {error && <div className="p-3 bg-red-100 text-red-700 rounded">{error}</div>}
+        <form onSubmit={handleSubmit} className="p-5 space-y-3">
+          {error && (
+            <div className="mono text-xs bg-rose-50 border border-rose-200 text-rose-700 p-2 rounded">
+              // error: {error}
+            </div>
+          )}
           <Input
-            label="Descripción"
-            placeholder="Ej: Arriendo"
+            label="description"
+            placeholder="e.g. Rent"
             name="description"
             value={formData.description}
             onChange={handleChange}
+            required
           />
           <Input
-            label="Cantidad"
-            type="number"
-            placeholder="0.00"
+            label="amount (COP)"
+            type="text"
+            inputMode="numeric"
+            placeholder="0"
             name="amount"
             value={formData.amount}
             onChange={handleChange}
-            step="0.01"
+            required
           />
+          <div>
+            <label className="mono block text-[11px] uppercase tracking-wider text-zinc-600 font-medium mb-1.5">
+              category
+              <span className="text-rose-500 ml-0.5">*</span>
+            </label>
+            <CategorySelect
+              value={formData.category}
+              onChange={(v) => setFormData((p) => ({ ...p, category: v }))}
+              placeholder="select a category"
+            />
+          </div>
           <Input
-            label="Categoría"
-            placeholder="Selecciona una categoría"
-            name="category"
-            value={formData.category}
-            onChange={handleChange}
-          />
-          <Input
-            label="Fecha"
+            label="date"
             type="date"
             name="date"
             value={formData.date}
             onChange={handleChange}
+            required
           />
-          <div className="flex gap-4 justify-end">
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={onClose}
-            >
-              Cancelar
+          <div className="flex items-center justify-between pt-2 border-t border-zinc-100">
+            <span className="mono text-[11px] uppercase tracking-wider text-zinc-600 font-medium">
+              status
+            </span>
+            <Toggle
+              value={formData.paid}
+              onChange={(v) => setFormData((p) => ({ ...p, paid: v }))}
+            />
+          </div>
+          <div className="flex gap-2 justify-end pt-2 border-t border-zinc-100">
+            <Button type="button" variant="ghost" size="sm" onClick={onClose}>
+              cancel
             </Button>
-            <Button type="submit" disabled={loading}>
-              {loading ? 'Guardando...' : 'Guardar Gasto'}
+            <Button type="submit" variant="primary" size="sm" disabled={loading}>
+              {loading ? 'saving…' : 'commit'}
+              <span className="text-white/60 ml-1">↵</span>
             </Button>
           </div>
         </form>
-      </Card>
+      </div>
     </div>
   );
 };

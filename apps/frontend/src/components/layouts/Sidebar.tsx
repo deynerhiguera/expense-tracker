@@ -4,6 +4,7 @@ import {
   Home,
   TrendingDown,
   DollarSign,
+  CreditCard,
   BarChart3,
   Settings,
   LogOut,
@@ -21,6 +22,7 @@ const menuItems = [
   { icon: Home, label: 'dashboard.tsx', path: '/', lang: 'tsx' },
   { icon: TrendingDown, label: 'expenses.tsx', path: '/expenses', lang: 'tsx' },
   { icon: DollarSign, label: 'income.tsx', path: '/income', lang: 'tsx' },
+  { icon: CreditCard, label: 'debts.tsx', path: '/debts', lang: 'tsx' },
   { icon: BarChart3, label: 'analytics.tsx', path: '/analytics', lang: 'tsx' },
   { icon: Settings, label: 'settings.json', path: '/settings', lang: 'json' },
 ];

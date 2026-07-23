@@ -1,0 +1,81 @@
+import { create } from 'zustand';
+import {
+  debtsService,
+  type Debt,
+  type DebtPatch,
+  type NewDebtInput,
+} from '../services/debtsService';
+
+const idOf = (d: Debt) => d.id ?? d._id ?? '';
+
+interface DebtsStore {
+  debts: Debt[];
+  loading: boolean;
+  error: string | null;
+  fetchDebts: () => Promise<void>;
+  addDebt: (debt: NewDebtInput) => Promise<void>;
+  updateDebt: (id: string, patch: DebtPatch) => Promise<void>;
+  deleteDebt: (id: string) => Promise<void>;
+  // Toggle a single installment month paid/unpaid (optimistic).
+  togglePeriod: (id: string, period: string) => Promise<void>;
+}
+
+export const useDebtsStore = create<DebtsStore>((set, get) => ({
+  debts: [],
+  loading: false,
+  error: null,
+
+  fetchDebts: async () => {
+    set({ loading: true, error: null });
+    try {
+      const data = await debtsService.getAll();
+      set({ debts: data, loading: false });
+    } catch (error) {
+      set({ error: 'Failed to fetch debts', loading: false });
+      throw error;
+    }
+  },
+
+  addDebt: async (debt) => {
+    const created = await debtsService.create(debt);
+    set((state) => ({ debts: [...state.debts, created] }));
+  },
+
+  updateDebt: async (id, patch) => {
+    const updated = await debtsService.update(id, patch);
+    set((state) => ({
+      debts: state.debts.map((d) => (idOf(d) === id ? updated : d)),
+    }));
+  },
+
+  deleteDebt: async (id) => {
+    await debtsService.delete(id);
+    set((state) => ({ debts: state.debts.filter((d) => idOf(d) !== id) }));
+  },
+
+  togglePeriod: async (id, period) => {
+    const debt = get().debts.find((d) => idOf(d) === id);
+    if (!debt) return;
+
+    const installments = debt.installments.map((inst) =>
+      inst.period === period ? { ...inst, paid: !inst.paid } : inst,
+    );
+
+    // Optimistic update so the checkbox feels instant.
+    set((state) => ({
+      debts: state.debts.map((d) =>
+        idOf(d) === id ? { ...d, installments } : d,
+      ),
+    }));
+
+    try {
+      await debtsService.update(id, { installments });
+    } catch (error) {
+      // Revert on failure.
+      set((state) => ({
+        debts: state.debts.map((d) => (idOf(d) === id ? debt : d)),
+      }));
+      throw error;
+    }
+  },
+}));

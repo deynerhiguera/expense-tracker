@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { Card, Button, Input } from '../ui';
 import { X } from 'lucide-react';
+import { Button, Input } from '../ui';
 import { useIncomeStore } from '../../stores/incomeStore';
+import { formatAmountInput, parseAmountInput } from '../../utils/format';
 
 interface AddIncomeModalProps {
   isOpen: boolean;
@@ -22,7 +23,7 @@ export const AddIncomeModal: React.FC<AddIncomeModalProps> = ({ isOpen, onClose 
     const { name, value } = e.target;
     setFormData((prev) => ({
       ...prev,
-      [name]: value,
+      [name]: name === 'amount' ? formatAmountInput(value) : value,
     }));
   };
 
@@ -31,7 +32,7 @@ export const AddIncomeModal: React.FC<AddIncomeModalProps> = ({ isOpen, onClose 
     setError(null);
 
     if (!formData.source || !formData.amount || !formData.date) {
-      setError('Todos los campos son requeridos');
+      setError('All fields are required');
       return;
     }
 
@@ -39,7 +40,7 @@ export const AddIncomeModal: React.FC<AddIncomeModalProps> = ({ isOpen, onClose 
     try {
       await addIncome({
         source: formData.source,
-        amount: parseFloat(formData.amount),
+        amount: parseAmountInput(formData.amount),
         date: formData.date,
       });
       setFormData({
@@ -49,7 +50,7 @@ export const AddIncomeModal: React.FC<AddIncomeModalProps> = ({ isOpen, onClose 
       });
       onClose();
     } catch (err) {
-      setError('Error al guardar el ingreso');
+      setError(err instanceof Error ? err.message : 'Failed to save income');
     } finally {
       setLoading(false);
     }
@@ -58,57 +59,67 @@ export const AddIncomeModal: React.FC<AddIncomeModalProps> = ({ isOpen, onClose 
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-      <Card className="w-full max-w-2xl mx-4">
-        <div className="flex items-center justify-between mb-6">
-          <h2 className="text-2xl font-bold text-gray-900">Agregar Ingreso</h2>
+    <div className="fixed inset-0 bg-zinc-900/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+      <div className="bg-white border border-zinc-200 rounded-lg overflow-hidden w-full max-w-lg shadow-xl">
+        <div className="window-chrome flex items-center justify-between px-4 py-2">
+          <div className="flex items-center gap-2">
+            <span className="dot bg-rose-400" />
+            <span className="dot bg-amber-400" />
+            <span className="dot bg-emerald-400" />
+            <span className="mono text-xs text-zinc-500 ml-2">
+              new-income.json
+            </span>
+          </div>
           <button
             onClick={onClose}
-            className="text-gray-500 hover:text-gray-700"
+            className="text-zinc-500 hover:text-zinc-900"
           >
-            <X size={24} />
+            <X size={16} />
           </button>
         </div>
-
-        <form onSubmit={handleSubmit} className="space-y-4">
-          {error && <div className="p-3 bg-red-100 text-red-700 rounded">{error}</div>}
+        <form onSubmit={handleSubmit} className="p-5 space-y-3">
+          {error && (
+            <div className="mono text-xs bg-rose-50 border border-rose-200 text-rose-700 p-2 rounded">
+              // error: {error}
+            </div>
+          )}
           <Input
-            label="Fuente de Ingreso"
-            placeholder="Ej: Salario"
+            label="source"
+            placeholder="e.g. Salary"
             name="source"
             value={formData.source}
             onChange={handleChange}
+            required
           />
           <Input
-            label="Cantidad"
-            type="number"
-            placeholder="0.00"
+            label="amount (COP)"
+            type="text"
+            inputMode="numeric"
+            placeholder="0"
             name="amount"
             value={formData.amount}
             onChange={handleChange}
-            step="0.01"
+            required
           />
           <Input
-            label="Fecha"
+            label="date"
             type="date"
             name="date"
             value={formData.date}
             onChange={handleChange}
+            required
           />
-          <div className="flex gap-4 justify-end">
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={onClose}
-            >
-              Cancelar
+          <div className="flex gap-2 justify-end pt-2 border-t border-zinc-100">
+            <Button type="button" variant="ghost" size="sm" onClick={onClose}>
+              cancel
             </Button>
-            <Button type="submit" disabled={loading}>
-              {loading ? 'Guardando...' : 'Guardar Ingreso'}
+            <Button type="submit" variant="primary" size="sm" disabled={loading}>
+              {loading ? 'saving…' : 'commit'}
+              <span className="text-white/60 ml-1">↵</span>
             </Button>
           </div>
         </form>
-      </Card>
+      </div>
     </div>
   );
 };

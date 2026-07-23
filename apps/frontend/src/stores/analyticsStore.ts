@@ -1,31 +1,49 @@
 import { create } from 'zustand';
 import { analyticsService } from '../services/analyticsService';
 
-interface MonthlySummary {
+export interface MonthlySummary {
   period: string;
+  from?: string;
+  to?: string;
   income: number;
   expenses: number;
+  paid?: number;
+  unpaid?: number;
+  count?: number;
   balance: number;
 }
 
-interface CategoryData {
+export interface CategoryDatum {
   _id: string;
   amount: number;
+  paid?: number;
+  unpaid?: number;
   count: number;
 }
 
 interface AnalyticsStore {
   summary: MonthlySummary | null;
-  categoriesData: CategoryData[];
-  monthlyTrend: any[];
+  categoriesData: CategoryDatum[];
+  monthlyTrend: { month: string; income: number; expenses: number }[];
   topExpenses: any[];
   loading: boolean;
   error: string | null;
-  fetchMonthlySummary: (date?: string) => Promise<void>;
-  fetchExpensesByCategory: (date?: string) => Promise<void>;
+  fetchSummary: (query?: { from?: string; to?: string }) => Promise<void>;
+  fetchExpensesByCategory: (query?: {
+    from?: string;
+    to?: string;
+  }) => Promise<void>;
   fetchMonthlyTrend: (months?: number) => Promise<void>;
   fetchTopExpenses: (limit?: number) => Promise<void>;
 }
+
+// Back-compat aliases — older callers passed a single date string.
+const fromQueryOrDate = (q?: { from?: string; to?: string } | string) => {
+  if (typeof q === 'string') return { date: q };
+  if (!q) return undefined;
+  if (!q.from && !q.to) return undefined;
+  return { from: q.from, to: q.to };
+};
 
 export const useAnalyticsStore = create<AnalyticsStore>((set) => ({
   summary: null,
@@ -35,23 +53,27 @@ export const useAnalyticsStore = create<AnalyticsStore>((set) => ({
   loading: false,
   error: null,
 
-  fetchMonthlySummary: async (date) => {
+  fetchSummary: async (query) => {
     set({ loading: true, error: null });
     try {
-      const data = await analyticsService.getMonthlySummary(date);
+      const data = await analyticsService.getMonthlySummary(fromQueryOrDate(query));
       set({ summary: data, loading: false });
     } catch (error) {
       set({ error: 'Failed to fetch summary', loading: false });
+      throw error;
     }
   },
 
-  fetchExpensesByCategory: async (date) => {
+  fetchExpensesByCategory: async (query) => {
     set({ loading: true, error: null });
     try {
-      const data = await analyticsService.getExpensesByCategory(date);
+      const data = await analyticsService.getExpensesByCategory(
+        fromQueryOrDate(query),
+      );
       set({ categoriesData: data, loading: false });
     } catch (error) {
       set({ error: 'Failed to fetch categories', loading: false });
+      throw error;
     }
   },
 
@@ -62,6 +84,7 @@ export const useAnalyticsStore = create<AnalyticsStore>((set) => ({
       set({ monthlyTrend: data, loading: false });
     } catch (error) {
       set({ error: 'Failed to fetch trend', loading: false });
+      throw error;
     }
   },
 
@@ -72,6 +95,7 @@ export const useAnalyticsStore = create<AnalyticsStore>((set) => ({
       set({ topExpenses: data, loading: false });
     } catch (error) {
       set({ error: 'Failed to fetch top expenses', loading: false });
+      throw error;
     }
   },
 }));

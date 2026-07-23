@@ -11,53 +11,64 @@ import {
 import { ExpensesService } from './expenses.service';
 import { CreateExpenseDto } from './dto/create-expense.dto';
 import { UpdateExpenseDto } from './dto/update-expense.dto';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import type { AuthenticatedUser } from '../auth/decorators/current-user.decorator';
 
 @Controller('expenses')
 export class ExpensesController {
   constructor(private readonly expensesService: ExpensesService) {}
 
   @Post()
-  create(@Body() createExpenseDto: CreateExpenseDto) {
-    const userId = 'test-user';
-    return this.expensesService.create(userId, createExpenseDto);
+  create(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() createExpenseDto: CreateExpenseDto,
+  ) {
+    return this.expensesService.create(user.id, createExpenseDto);
   }
 
   @Get('monthly/total')
-  monthlyTotal(@Query('date') date: string) {
-    const userId = 'test-user';
-    return this.expensesService.getMonthlyTotal(userId, new Date(date));
+  monthlyTotal(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query('date') date: string,
+  ) {
+    return this.expensesService.getMonthlyTotal(user.id, new Date(date));
   }
 
   @Get('monthly/category')
-  monthlyByCategory(@Query('date') date: string) {
-    const userId = 'test-user';
-    return this.expensesService.getByCategory(userId, new Date(date));
+  monthlyByCategory(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query('date') date: string,
+  ) {
+    return this.expensesService.getByCategory(user.id, new Date(date));
   }
 
   @Get()
-  findAll() {
-    const userId = 'test-user';
-    return this.expensesService.findAll(userId);
+  findAll(@CurrentUser() user: AuthenticatedUser) {
+    return this.expensesService.findAll(user.id);
   }
 
   @Get(':id')
-  findOne(@Param('id') id: string) {
-    const userId = 'test-user';
-    return this.expensesService.findOne(id, userId);
+  findOne(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+  ) {
+    return this.expensesService.findOne(id, user.id);
   }
 
   @Patch(':id')
   update(
+    @CurrentUser() user: AuthenticatedUser,
     @Param('id') id: string,
     @Body() updateExpenseDto: UpdateExpenseDto,
   ) {
-    const userId = 'test-user';
-    return this.expensesService.update(id, userId, updateExpenseDto);
+    return this.expensesService.update(id, user.id, updateExpenseDto);
   }
 
   @Delete(':id')
-  remove(@Param('id') id: string) {
-    const userId = 'test-user';
-    return this.expensesService.remove(id, userId);
+  remove(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+  ) {
+    return this.expensesService.remove(id, user.id);
   }
 }

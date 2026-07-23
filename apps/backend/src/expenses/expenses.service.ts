@@ -38,35 +38,25 @@ export class ExpensesService {
   }
 
   async getMonthlyTotal(userId: string, date: Date) {
-    const startOfMonth = new Date(date.getFullYear(), date.getMonth(), 1);
-    const endOfMonth = new Date(date.getFullYear(), date.getMonth() + 1, 1);
+    const start = new Date(date.getFullYear(), date.getMonth(), 1, 0, 0, 0, 0);
+    const end = new Date(date.getFullYear(), date.getMonth() + 1, 1, 0, 0, 0, 0);
 
     const result = await this.expenseModel.aggregate<{
       _id: null;
       total: number;
     }>([
-      {
-        $match: {
-          userId,
-          date: { $gte: startOfMonth, $lt: endOfMonth },
-        },
-      },
+      { $match: { userId, date: { $gte: start, $lt: end } } },
       { $group: { _id: null, total: { $sum: '$amount' } } },
     ]);
     return result[0] || { _id: null, total: 0 };
   }
 
   async getByCategory(userId: string, date: Date) {
-    const startOfMonth = new Date(date.getFullYear(), date.getMonth(), 1);
-    const endOfMonth = new Date(date.getFullYear(), date.getMonth() + 1, 1);
+    const start = new Date(date.getFullYear(), date.getMonth(), 1, 0, 0, 0, 0);
+    const end = new Date(date.getFullYear(), date.getMonth() + 1, 1, 0, 0, 0, 0);
 
     return this.expenseModel.aggregate([
-      {
-        $match: {
-          userId,
-          date: { $gte: startOfMonth, $lt: endOfMonth },
-        },
-      },
+      { $match: { userId, date: { $gte: start, $lt: end } } },
       {
         $group: {
           _id: '$category',

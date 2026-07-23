@@ -11,47 +11,56 @@ import {
 import { IncomeService } from './income.service';
 import { CreateIncomeDto } from './dto/create-income.dto';
 import { UpdateIncomeDto } from './dto/update-income.dto';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import type { AuthenticatedUser } from '../auth/decorators/current-user.decorator';
 
 @Controller('income')
 export class IncomeController {
   constructor(private readonly incomeService: IncomeService) {}
 
   @Post()
-  create(@Body() createIncomeDto: CreateIncomeDto) {
-    const userId = 'test-user';
-    return this.incomeService.create(userId, createIncomeDto);
+  create(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() createIncomeDto: CreateIncomeDto,
+  ) {
+    return this.incomeService.create(user.id, createIncomeDto);
   }
 
   @Get()
-  findAll() {
-    const userId = 'test-user';
-    return this.incomeService.findAll(userId);
+  findAll(@CurrentUser() user: AuthenticatedUser) {
+    return this.incomeService.findAll(user.id);
   }
 
   @Get(':id')
-  findOne(@Param('id') id: string) {
-    const userId = 'test-user';
-    return this.incomeService.findOne(id, userId);
+  findOne(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+  ) {
+    return this.incomeService.findOne(id, user.id);
   }
 
   @Patch(':id')
   update(
+    @CurrentUser() user: AuthenticatedUser,
     @Param('id') id: string,
     @Body() updateIncomeDto: UpdateIncomeDto,
   ) {
-    const userId = 'test-user';
-    return this.incomeService.update(id, userId, updateIncomeDto);
+    return this.incomeService.update(id, user.id, updateIncomeDto);
   }
 
   @Delete(':id')
-  remove(@Param('id') id: string) {
-    const userId = 'test-user';
-    return this.incomeService.remove(id, userId);
+  remove(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+  ) {
+    return this.incomeService.remove(id, user.id);
   }
 
   @Get('monthly/total')
-  monthlyTotal(@Query('date') date: string) {
-    const userId = 'test-user';
-    return this.incomeService.getMonthlyTotal(userId, new Date(date));
+  monthlyTotal(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query('date') date: string,
+  ) {
+    return this.incomeService.getMonthlyTotal(user.id, new Date(date));
   }
 }

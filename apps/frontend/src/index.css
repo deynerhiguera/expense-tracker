@@ -1,18 +1,244 @@
 @import "tailwindcss";
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --font-mono: 'JetBrains Mono', ui-monospace, 'Fira Code', Menlo, Consolas, monospace;
+  --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --accent: #8b5cf6;
+  --accent-hover: #7c3aed;
+  --accent-soft: #f5f3ff;
+  --accent-strong: #6d28d9;
+  --accent-swatch: #a78bfa;
+  --accent-text: #5b21b6;
+  --accent-glow: rgba(139, 92, 246, 0.2);
+  --positive: #10b981;
+  --negative: #f43f5e;
+  --grid: #e5e7eb;
+  --code-bg: #fafafa;
+  --border: #e5e7eb;
+  --border-strong: #d4d4d8;
+
+  /* theme tokens — overridden in .dark below */
+  --bg: #ffffff;
+  --bg-elevated: #fafafa;
+  --bg-subtle: #f4f4f5;
+  --fg: #0a0a0a;
+  --fg-muted: #52525b;
+  --fg-subtle: #a1a1aa;
+  --border-color: #e4e4e7;
+}
+
+.dark {
+  --bg: #0b0b0d;
+  --bg-elevated: #161618;
+  --bg-subtle: #1c1c1f;
+  --fg: #fafafa;
+  --fg-muted: #a1a1aa;
+  --fg-subtle: #71717a;
+  --border-color: #2a2a2e;
+  --grid: #27272a;
+  --code-bg: #18181b;
+  --border: #2a2a2e;
+  --border-strong: #3f3f46;
+  --accent-soft: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+* {
+  box-sizing: border-box;
+}
 
 body {
   margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
-    'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans',
-    'Helvetica Neue', sans-serif;
+  font-family: var(--font-sans);
+  background: var(--bg);
+  color: var(--fg);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  font-feature-settings: 'cv11', 'ss01', 'ss03';
+  transition: background-color 0.2s ease, color 0.2s ease;
 }
 
-code {
-  font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New',
-    monospace;
+.mono {
+  font-family: var(--font-mono);
+  font-feature-settings: 'calt' 1;
 }
+
+code, pre, kbd, samp {
+  font-family: var(--font-mono);
+}
+
+::selection {
+  background: var(--accent);
+  color: white;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #d4d4d8;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #a1a1aa;
+}
+.dark ::-webkit-scrollbar-thumb {
+  background: #3f3f46;
+}
+.dark ::-webkit-scrollbar-thumb:hover {
+  background: #52525b;
+}
+
+@keyframes blink {
+  0%, 50% { opacity: 1; }
+  51%, 100% { opacity: 0; }
+}
+
+.cursor-blink::after {
+  content: '▋';
+  margin-left: 4px;
+  color: var(--accent);
+  animation: blink 1s steps(2) infinite;
+}
+
+.window-chrome {
+  background: linear-gradient(180deg, #fafafa 0%, #f4f4f5 100%);
+  border-bottom: 1px solid var(--border);
+}
+.dark .window-chrome {
+  background: linear-gradient(180deg, #18181b 0%, #131316 100%);
+  border-bottom-color: var(--border);
+}
+
+.dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.code-block {
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 2px 6px;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 500;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--fg-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.pill-accent {
+  border-color: #ddd6fe;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+.dark .pill-accent {
+  border-color: var(--accent-swatch);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent-swatch);
+}
+
+.pill-positive {
+  border-color: #a7f3d0;
+  background: #ecfdf5;
+  color: #047857;
+}
+.dark .pill-positive {
+  border-color: #065f46;
+  background: color-mix(in srgb, #10b981 14%, transparent);
+  color: #34d399;
+}
+
+.pill-negative {
+  border-color: #fecdd3;
+  background: #fff1f2;
+  color: #be123c;
+}
+.dark .pill-negative {
+  border-color: #881337;
+  background: color-mix(in srgb, #f43f5e 14%, transparent);
+  color: #fb7185;
+}
+
+.pill-muted {
+  background: #f4f4f5;
+  color: #52525b;
+  border-color: #e4e4e7;
+}
+.dark .pill-muted {
+  background: #1c1c1f;
+  color: #a1a1aa;
+  border-color: #2a2a2e;
+}
+
+.grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(0, 0, 0, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(0, 0, 0, 0.04) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+.dark .grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+}
+
+.dotted {
+  background-image: radial-gradient(circle, #d4d4d8 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+.dark .dotted {
+  background-image: radial-gradient(circle, #3f3f46 1px, transparent 1px);
+}
+
+/* ----- dark mode overrides for common Tailwind tokens ----- */
+.dark .bg-white { background-color: #161618; }
+.dark .bg-zinc-50 { background-color: #1c1c1f; }
+.dark .bg-zinc-100 { background-color: #232327; }
+.dark .bg-zinc-200 { background-color: #2a2a2e; }
+.dark .bg-zinc-300 { background-color: #3f3f46; }
+
+.dark .text-zinc-900 { color: #fafafa; }
+.dark .text-zinc-800 { color: #e4e4e7; }
+.dark .text-zinc-700 { color: #d4d4d8; }
+.dark .text-zinc-600 { color: #a1a1aa; }
+.dark .text-zinc-500 { color: #a1a1aa; }
+.dark .text-zinc-400 { color: #71717a; }
+.dark .text-zinc-300 { color: #52525b; }
+
+.dark .border-zinc-100 { border-color: #232327; }
+.dark .border-zinc-200 { border-color: #2a2a2e; }
+.dark .border-zinc-300 { border-color: #3f3f46; }
+
+.dark .placeholder\:text-zinc-400::placeholder,
+.dark input::placeholder,
+.dark textarea::placeholder {
+  color: #71717a;
+}
+
+.dark .hover\:bg-zinc-50:hover { background-color: #1c1c1f; }
+.dark .hover\:bg-zinc-100:hover { background-color: #232327; }
+.dark .hover\:bg-zinc-200:hover { background-color: #2a2a2e; }
+.dark .hover\:text-zinc-900:hover { color: #fafafa; }
+.dark .hover\:text-zinc-700:hover { color: #d4d4d8; }
+.dark .hover\:border-zinc-300:hover { border-color: #3f3f46; }
+.dark .hover\:border-zinc-400:hover { border-color: #52525b; }

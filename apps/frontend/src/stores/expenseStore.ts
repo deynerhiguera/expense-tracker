@@ -24,6 +24,7 @@ export const useExpenseStore = create<ExpenseStore>((set) => ({
       set({ expenses: data, loading: false });
     } catch (error) {
       set({ error: 'Failed to fetch expenses', loading: false });
+      throw error;
     }
   },
 
@@ -37,6 +38,7 @@ export const useExpenseStore = create<ExpenseStore>((set) => ({
       }));
     } catch (error) {
       set({ error: 'Failed to add expense', loading: false });
+      throw error;
     }
   },
 
@@ -45,11 +47,14 @@ export const useExpenseStore = create<ExpenseStore>((set) => ({
     try {
       const updated = await expensesService.update(id, expense);
       set((state) => ({
-        expenses: state.expenses.map((e) => (e.id === id ? updated : e)),
+        expenses: state.expenses.map((e) =>
+          (e.id ?? e._id) === id ? updated : e
+        ),
         loading: false,
       }));
     } catch (error) {
       set({ error: 'Failed to update expense', loading: false });
+      throw error;
     }
   },
 
@@ -58,11 +63,12 @@ export const useExpenseStore = create<ExpenseStore>((set) => ({
     try {
       await expensesService.delete(id);
       set((state) => ({
-        expenses: state.expenses.filter((e) => e.id !== id),
+        expenses: state.expenses.filter((e) => (e.id ?? e._id) !== id),
         loading: false,
       }));
     } catch (error) {
       set({ error: 'Failed to delete expense', loading: false });
+      throw error;
     }
   },
 

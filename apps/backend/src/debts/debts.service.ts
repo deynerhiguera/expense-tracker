@@ -111,7 +111,7 @@ export class DebtsService implements OnModuleInit {
       {
         userId,
         name: 'Motorcycle loan',
-        paymentDay: 24,
+        paymentDay: 26,
         installments: uniformInstallments(178000, 12, '2025-12', [
           '2025-12',
           '2026-01',
@@ -121,7 +121,7 @@ export class DebtsService implements OnModuleInit {
       {
         userId,
         name: "Slendy's loan",
-        paymentDay: 3,
+        paymentDay: 4,
         // Total 3,000,000 — two uneven payments already made, then a
         // 3-month payoff of the remaining 2,134,000.
         installments: [

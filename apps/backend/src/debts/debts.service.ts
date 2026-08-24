@@ -132,6 +132,29 @@ export class DebtsService implements OnModuleInit {
           { period: '2026-10', amount: 711334, paid: false },
         ],
       },
+      {
+        userId,
+        name: "Mom's cooperative",
+        paymentDay: 14,
+        installments: uniformInstallments(172000, 24, '2025-05', [
+          '2025-05',
+          '2025-06',
+          '2025-07',
+          '2025-08',
+          '2025-09',
+          '2025-10',
+          '2025-11',
+          '2025-12',
+          '2026-01',
+          '2026-02',
+          '2026-03',
+          '2026-04',
+          '2026-05',
+          '2026-06',
+          '2026-07',
+          '2026-08',
+        ]),
+      },
     ]);
     this.logger.log('Seeded starter debts for admin user');
   }

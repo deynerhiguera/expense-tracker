@@ -29,6 +29,11 @@ export class Expense extends Document {
   @Prop({ default: false })
   paid: boolean;
 
+  // Yearly bill (e.g. SOAT): `date` is when it's due; the dashboard spreads
+  // it into a monthly amount to set aside.
+  @Prop({ default: false })
+  yearly: boolean;
+
   @Prop({ required: true })
   userId: string;
 }

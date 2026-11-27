@@ -80,6 +80,9 @@ export class DebtsService implements OnModuleInit {
   // Seed the starter debts for the admin user. Also migrates away any
   // pre-installments debts left over from the earlier data model.
   private async seedStarterDebts() {
+    // Demo mode seeds its own fake debts (see src/demo).
+    if (process.env.DEMO_MODE === 'true') return;
+
     const email = process.env.ADMIN_EMAIL;
     if (!email) return;
 

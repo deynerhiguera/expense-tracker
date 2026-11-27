@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { PROFILE } from '../config/app';
 
 interface PreferencesStore {
   displayName: string;
@@ -15,7 +16,7 @@ interface PreferencesStore {
 }
 
 const DEFAULTS = {
-  displayName: 'test-user',
+  displayName: PROFILE.displayName,
   iconName: 'User',
   accentKey: 'violet',
   darkMode: false,

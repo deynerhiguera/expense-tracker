@@ -3,12 +3,15 @@ import { useNavigate, Navigate } from 'react-router-dom';
 import { Lock, Mail, ArrowRight, AlertCircle, Terminal } from 'lucide-react';
 import { useAuthStore } from '../../../stores/authStore';
 import { Button, Input } from '../../../components/ui';
+import { DEMO_LOGIN } from '../../../config/app';
 
 export const Login: React.FC = () => {
   const navigate = useNavigate();
   const { login, loading, error, token } = useAuthStore();
-  const [email, setEmail] = useState('deynersantiagohiguera@gmail.com');
-  const [password, setPassword] = useState('');
+  const [email, setEmail] = useState(
+    DEMO_LOGIN?.email || 'deynersantiagohiguera@gmail.com',
+  );
+  const [password, setPassword] = useState(DEMO_LOGIN?.password ?? '');
 
   if (token) {
     return <Navigate to="/" replace />;

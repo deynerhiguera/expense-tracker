@@ -10,6 +10,7 @@
   "scripts": {
     "install-all": "npm install",
     "dev": "npm run dev --workspaces",
-    "build": "npm run build --workspaces"
+    "build": "npm run build --workspaces",
+    "dev:demo": "node scripts/demo.mjs"
   }
 }

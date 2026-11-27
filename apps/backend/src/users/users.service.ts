@@ -15,6 +15,9 @@ export class UsersService implements OnModuleInit {
   }
 
   private async ensureAdmin() {
+    // Demo mode seeds its own user (see src/demo).
+    if (process.env.DEMO_MODE === 'true') return;
+
     const email = process.env.ADMIN_EMAIL;
     const password = process.env.ADMIN_PASSWORD;
 

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { X } from 'lucide-react';
 import { Button, Input } from '../ui';
 import { useDebtsStore } from '../../stores/debtsStore';
-import { formatAmountInput, parseAmountInput } from '../../utils/format';
+import { formatAmountInput, formatCurrency, parseAmountInput } from '../../utils/format';
 
 interface AddDebtModalProps {
   isOpen: boolean;
@@ -157,7 +157,7 @@ export const AddDebtModal: React.FC<AddDebtModalProps> = ({ isOpen, onClose }) =
             <div className="mono text-[11px] text-zinc-500 bg-zinc-50 border border-zinc-200 rounded p-2">
               total debt:{' '}
               <span className="font-semibold text-zinc-900 tabular-nums">
-                $ {preview.toLocaleString('es-CO')}
+                {formatCurrency(preview)}
               </span>{' '}
               over {form.totalMonths} months
             </div>

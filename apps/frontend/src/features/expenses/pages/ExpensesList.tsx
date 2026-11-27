@@ -290,10 +290,10 @@ export const ExpensesList: React.FC = () => {
         ) : (
           <Table
             columns={[
-              { width: '13%', align: 'left' },
-              { width: '34%', align: 'left' },
+              { width: '12%', align: 'left' },
+              { width: '25%', align: 'left' },
               { width: '15%', align: 'left' },
-              { width: '14%', align: 'right' },
+              { width: '24%', align: 'right' },
               { width: '13%', align: 'center' },
               { width: '11%', align: 'right' },
             ]}
@@ -365,7 +365,7 @@ export const ExpensesList: React.FC = () => {
                       </span>
                     </Td>
                     <Td>
-                      <span className={`pill ${accentColor(e.category)}`}>
+                      <span className={`pill whitespace-nowrap ${accentColor(e.category)}`}>
                         {e.category}
                       </span>
                     </Td>

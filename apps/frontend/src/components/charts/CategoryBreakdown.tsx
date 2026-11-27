@@ -1,5 +1,6 @@
 import React from 'react';
 import { formatCurrency } from '../../utils/format';
+import { MoneyStack } from '../ui/MoneyStack';
 
 export interface CategoryBreakdownDatum {
   name: string;
@@ -60,7 +61,7 @@ export const CategoryBreakdown: React.FC<CategoryBreakdownProps> = ({
               total expenses
             </div>
             <div className="mono text-2xl font-semibold text-zinc-900 tabular-nums mt-0.5">
-              {formatCurrency(total)}
+              <MoneyStack amount={total} />
             </div>
           </div>
           <div className="flex items-center gap-4 text-[11px] mono">

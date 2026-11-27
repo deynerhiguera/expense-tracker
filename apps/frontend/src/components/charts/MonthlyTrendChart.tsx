@@ -10,6 +10,7 @@ import {
   Area,
   AreaChart,
 } from 'recharts';
+import { formatCurrency } from '../../utils/format';
 
 interface TrendPoint {
   month: string;
@@ -35,7 +36,7 @@ const CustomTooltip = ({ active, payload, label }: any) => {
           />
           <span className="text-zinc-600">{p.dataKey}:</span>
           <span className="font-semibold text-zinc-900">
-            ${p.value.toLocaleString('es-CO')}
+            {formatCurrency(p.value)}
           </span>
         </div>
       ))}

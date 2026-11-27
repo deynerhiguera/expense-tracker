@@ -18,4 +18,8 @@ export class CreateExpenseDto {
   @IsOptional()
   @IsBoolean()
   paid?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  yearly?: boolean;
 }

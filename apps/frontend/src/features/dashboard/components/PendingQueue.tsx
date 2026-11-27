@@ -75,6 +75,14 @@ export const PendingQueue: React.FC<PendingQueueProps> = ({
             )
           );
           const overdue = daysOld > 30 && !e.paid;
+          // Calendar days until the bill's date (future bills: "due in 2d").
+          const due = new Date(e.date);
+          const startToday = new Date();
+          startToday.setHours(0, 0, 0, 0);
+          const dueDay = new Date(due.getFullYear(), due.getMonth(), due.getDate());
+          const daysAhead = Math.round(
+            (dueDay.getTime() - startToday.getTime()) / (1000 * 60 * 60 * 24),
+          );
           const isPaid = Boolean(e.paid);
           return (
             <div
@@ -109,6 +117,10 @@ export const PendingQueue: React.FC<PendingQueueProps> = ({
                         <AlertCircle size={9} className="inline mr-0.5" />
                         overdue · {daysOld}d
                       </span>
+                    ) : daysAhead > 0 ? (
+                      `due in ${daysAhead}d`
+                    ) : daysAhead === 0 ? (
+                      'due today'
                     ) : (
                       `${daysOld}d ago`
                     )}

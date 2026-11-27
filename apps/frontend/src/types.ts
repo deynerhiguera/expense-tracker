@@ -6,6 +6,7 @@ export interface Expense {
   category: string;
   date: string;
   paid?: boolean;
+  yearly?: boolean; // yearly bill: `date` is the due date
   createdAt?: string;
   updatedAt?: string;
 }

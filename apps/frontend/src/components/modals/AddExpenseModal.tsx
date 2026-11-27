@@ -49,6 +49,7 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({ isOpen, onClos
     category: '',
     date: new Date().toISOString().split('T')[0],
     paid: false,
+    yearly: false,
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -78,6 +79,7 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({ isOpen, onClos
         category: formData.category,
         date: formData.date,
         paid: formData.paid,
+        yearly: formData.yearly,
       });
       setFormData({
         description: '',
@@ -85,6 +87,7 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({ isOpen, onClos
         category: '',
         date: new Date().toISOString().split('T')[0],
         paid: false,
+        yearly: false,
       });
       onClose();
     } catch (err) {
@@ -151,13 +154,25 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({ isOpen, onClos
             />
           </div>
           <Input
-            label="date"
+            label={formData.yearly ? 'due date' : 'date'}
             type="date"
             name="date"
             value={formData.date}
             onChange={handleChange}
             required
           />
+          <label className="flex items-center gap-2 mono text-[11px] text-zinc-600 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={formData.yearly}
+              onChange={(e) =>
+                setFormData((p) => ({ ...p, yearly: e.target.checked }))
+              }
+              className="accent-[color:var(--accent)]"
+            />
+            <span className="uppercase tracking-wider font-medium">yearly bill</span>
+            <span className="text-zinc-400">— e.g. SOAT; the dashboard tells you how much to save per month</span>
+          </label>
           <div className="flex items-center justify-between pt-2 border-t border-zinc-100">
             <span className="mono text-[11px] uppercase tracking-wider text-zinc-600 font-medium">
               status

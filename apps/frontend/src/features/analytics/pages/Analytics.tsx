@@ -20,7 +20,7 @@ import {
 } from '../../../components/charts';
 import { useAnalyticsStore } from '../../../stores/analyticsStore';
 import { useExpenseStore } from '../../../stores/expenseStore';
-import { formatCurrency, formatDate } from '../../../utils/format';
+import { formatCop, formatCurrency, formatDate } from '../../../utils/format';
 import {
   presetToRange,
   rangeContains,
@@ -94,8 +94,17 @@ export const Analytics: React.FC = () => {
     return expenses.filter((e) => rangeContains(range, e.date));
   }, [expenses, range]);
 
-  const totalIncome = monthlyTrend.reduce((s, m) => s + m.income, 0);
-  const totalExpenses = monthlyTrend.reduce((s, m) => s + m.expenses, 0);
+  // Totals for the selected range (same source as the dashboard), so both
+  // pages agree. The trend chart below still shows month by month.
+  const totalIncome =
+    summary?.income ?? monthlyTrend.reduce((s, m) => s + m.income, 0);
+  const totalExpenses =
+    summary?.expenses ?? monthlyTrend.reduce((s, m) => s + m.expenses, 0);
+  const monthsInRange = range
+    ? (range.to.getFullYear() - range.from.getFullYear()) * 12 +
+      (range.to.getMonth() - range.from.getMonth()) +
+      1
+    : Math.max(1, monthlyTrend.length);
   const savings = totalIncome - totalExpenses;
   const savingsRate =
     totalIncome > 0 ? ((savings / totalIncome) * 100).toFixed(1) : '—';
@@ -145,7 +154,7 @@ export const Analytics: React.FC = () => {
         <Stat
           label="expenses"
           value={formatCurrency(totalExpenses)}
-          hint={`avg ${formatCurrency(totalExpenses / Math.max(1, monthlyTrend.length))}/mo`}
+          hint={`avg ${formatCop(totalExpenses / Math.max(1, monthsInRange))}/mo`}
           accent="rose"
           icon={<TrendingDown size={16} />}
         />
@@ -243,9 +252,9 @@ export const Analytics: React.FC = () => {
           <Table
             columns={[
               { width: '110px', align: 'left' },
-              { width: '320px', align: 'left' },
+              { width: 'auto', align: 'left' },
               { width: '140px', align: 'left' },
-              { width: '150px', align: 'right' },
+              { width: '260px', align: 'right' },
             ]}
           >
             <TableHeader>

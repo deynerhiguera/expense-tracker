@@ -27,13 +27,18 @@ import {
   Tr,
   DateRangeFilter,
   DEFAULT_DATE_RANGE,
+  MoneyStack,
 } from '../../../components/ui';
 import { MiniBars } from '../../../components/charts';
 import { PendingQueue } from '../components/PendingQueue';
+import { RealNumberCard } from '../components/RealNumberCard';
+import { YearlyBills } from '../components/YearlyBills';
+import { CheckInStreak } from '../components/CheckInStreak';
+import { useDebtsStore } from '../../../stores/debtsStore';
 import { AddExpenseModal } from '../../../components/modals/AddExpenseModal';
 import { useAnalyticsStore } from '../../../stores/analyticsStore';
 import { useExpenseStore } from '../../../stores/expenseStore';
-import { formatCurrency, formatDate } from '../../../utils/format';
+import { formatCop, formatCurrency, formatDate } from '../../../utils/format';
 import {
   presetToRange,
   rangeContains,
@@ -140,10 +145,13 @@ export const Dashboard: React.FC = () => {
     [dateRange]
   );
 
-  // Initial load of expenses
+  const { debts: loans, fetchDebts } = useDebtsStore();
+
+  // Initial load of expenses + loans
   useEffect(() => {
     fetchExpenses();
-  }, [fetchExpenses]);
+    fetchDebts().catch(() => undefined);
+  }, [fetchExpenses, fetchDebts]);
 
   // Analytics sync — runs on mount + when expenses, incomes, or range change
   useAnalyticsSync(range);
@@ -156,15 +164,36 @@ export const Dashboard: React.FC = () => {
     return expenses.filter((e) => rangeContains(range, e.date));
   }, [expenses, range]);
 
+  // Recent = already happened (up to the end of today), newest first.
+  // Future-dated bills live in the pending queue instead.
   const sortedRecent = useMemo(() => {
-    return [...inRange]
-      .sort(
-        (a, b) =>
-          Math.abs(new Date(a.date).getTime() - todayMs) -
-          Math.abs(new Date(b.date).getTime() - todayMs)
-      )
+    const endOfToday = todayMs + 24 * 60 * 60 * 1000 - 1;
+    return inRange
+      .filter((e) => new Date(e.date).getTime() <= endOfToday)
+      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
       .slice(0, 8);
   }, [inRange, todayMs]);
+
+  // Loan installments due in the selected range that are still unpaid
+  // (paid ones are already recorded as expenses). All-time → up to this month.
+  const installmentsDue = useMemo(() => {
+    const now = new Date();
+    const endOfThisMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
+    return loans.reduce((sum, loan) => {
+      return (
+        sum +
+        loan.installments
+          .filter((i) => {
+            if (i.paid) return false;
+            const [y, m] = i.period.split('-').map(Number);
+            const lastDay = new Date(y, m, 0).getDate();
+            const due = new Date(y, m - 1, Math.min(loan.paymentDay, lastDay));
+            return range ? rangeContains(range, due) : due <= endOfThisMonth;
+          })
+          .reduce((s, i) => s + i.amount, 0)
+      );
+    }, 0);
+  }, [loans, range]);
 
   const totalExpenses = summary?.expenses ?? 0;
   const totalIncome = summary?.income ?? 0;
@@ -265,6 +294,9 @@ export const Dashboard: React.FC = () => {
           <p className="text-zinc-500 text-sm mt-1 mono">
             <span className="text-emerald-500">$</span> {describeRange(range, dateRange.preset)}
           </p>
+          <div className="mt-2">
+            <CheckInStreak />
+          </div>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
           <DateRangeFilter value={dateRange} onChange={setDateRange} />
@@ -275,11 +307,18 @@ export const Dashboard: React.FC = () => {
         </div>
       </div>
 
+      <RealNumberCard
+        income={totalIncome}
+        expenses={totalExpenses}
+        installmentsDue={installmentsDue}
+        rangeLabel={describeRange(range, dateRange.preset)}
+      />
+
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <Stat
           label="expenses"
           value={formatCurrency(totalExpenses)}
-          hint={`${inRange.length} tx · unpaid ${Math.round(unpaidTotal)}`}
+          hint={`${inRange.length} tx · unpaid ${formatCop(unpaidTotal)}`}
           accent="rose"
           icon={<TrendingDown size={16} />}
         />
@@ -295,8 +334,8 @@ export const Dashboard: React.FC = () => {
           value={formatCurrency(balance)}
           hint={
             balance >= 0
-              ? `pending ${formatCurrency(unpaidTotal)}`
-              : `overspending · ${formatCurrency(Math.abs(balance))}`
+              ? `pending ${formatCop(unpaidTotal)}`
+              : `overspending · ${formatCop(Math.abs(balance))}`
           }
           accent={balance >= 0 ? 'violet' : 'amber'}
           icon={<TrendingUp size={16} />}
@@ -366,10 +405,12 @@ export const Dashboard: React.FC = () => {
         </Card>
       </div>
 
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
       <Card
         title="// recent transactions"
-        subtitle={`${sortedRecent.length} of ${inRange.length} in range · sorted by proximity to today`}
+        subtitle={`${sortedRecent.length} latest · up to today, newest first`}
         noPadding
+        className="lg:col-span-2"
       >
         {sortedRecent.length === 0 ? (
           <div className="p-12 text-center mono text-xs text-zinc-400">
@@ -379,9 +420,9 @@ export const Dashboard: React.FC = () => {
           <Table
             columns={[
               { width: '110px', align: 'left' },
-              { width: '320px', align: 'left' },
+              { width: 'auto', align: 'left' },
               { width: '140px', align: 'left' },
-              { width: '150px', align: 'right' },
+              { width: '260px', align: 'right' },
             ]}
           >
             <TableHeader>
@@ -422,6 +463,9 @@ export const Dashboard: React.FC = () => {
           </Table>
         )}
       </Card>
+
+      <YearlyBills expenses={expenses} />
+      </div>
 
       <PendingQueue
         expenses={expenses}
@@ -495,7 +539,7 @@ const ExpensesView: React.FC<{
             total
           </div>
           <div className="mono text-2xl font-bold text-zinc-900 tabular-nums mt-0.5">
-            {formatCurrency(grandTotal)}
+            <MoneyStack amount={grandTotal} />
           </div>
         </div>
         <div className="flex items-center gap-4 mono text-[11px]">
@@ -617,7 +661,7 @@ const DebtsView: React.FC<{ debts: DebtItem[] }> = ({ debts }) => {
             remaining
           </div>
           <div className="mono text-2xl font-bold text-amber-600 tabular-nums mt-0.5">
-            {formatCurrency(totalRemaining)}
+            <MoneyStack amount={totalRemaining} />
           </div>
         </div>
         <div className="flex items-center gap-1.5 mono text-[11px] text-zinc-500">
@@ -740,7 +784,7 @@ const TrendView: React.FC<{ data: MonthlyTotal[] }> = ({ data }) => {
               net >= 0 ? 'text-zinc-900' : 'text-rose-600'
             }`}
           >
-            {formatCurrency(net)}
+            <MoneyStack amount={net} />
           </div>
         </div>
         <div className="flex items-center gap-4 mono text-[11px]">

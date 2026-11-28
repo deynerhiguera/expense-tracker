@@ -30,7 +30,6 @@ export const PendingQueue: React.FC<PendingQueueProps> = ({
   showAll = false,
 }) => {
   const list = showAll ? expenses : expenses.filter((e) => !e.paid);
-  const total = list.reduce((s, e) => s + e.amount, 0);
   const unpaidTotal = expenses
     .filter((e) => !e.paid)
     .reduce((s, e) => s + e.amount, 0);

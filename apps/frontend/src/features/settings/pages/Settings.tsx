@@ -125,9 +125,7 @@ export const Settings: React.FC = () => {
   return (
     <div className="p-6 space-y-6 max-w-4xl">
       <div>
-        <Badge variant="zinc" className="bg-zinc-100 text-zinc-700 border-zinc-200">
-          ~/settings.json
-        </Badge>
+        <Badge variant="default">~/settings.json</Badge>
         <h1 className="mono text-3xl font-bold text-zinc-900 tracking-tight mt-1">
           Settings
         </h1>

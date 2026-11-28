@@ -1,0 +1,32 @@
+appId: com.deynerhiguera.expense-tracker
+productName: Expense Tracker
+electronVersion: 45.5.0
+copyright: Copyright © 2026 Deyner Higuera
+directories:
+  output: release
+  buildResources: build
+files:
+  - src/**
+  - package.json
+extraResources:
+  - from: resources/backend
+    to: backend
+    filter:
+      - '**/*'
+      - '.env'
+      - '!**/.DS_Store'
+  - from: resources/frontend-dist
+    to: frontend-dist
+mac:
+  target:
+    - target: dir
+      arch: [arm64]
+  category: public.app-category.finance
+  icon: build/icon.png
+  # Not signed with an Apple Developer ID: scripts/install-mac.sh ad-hoc signs the app instead.
+  identity: null
+  hardenedRuntime: false
+  gatekeeperAssess: false
+  darkModeSupport: true
+  minimumSystemVersion: '13.0'
+npmRebuild: false

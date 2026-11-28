@@ -5,12 +5,15 @@
   "private": true,
   "workspaces": [
     "apps/backend",
-    "apps/frontend"
+    "apps/frontend",
+    "apps/desktop"
   ],
   "scripts": {
     "install-all": "npm install",
-    "dev": "npm run dev --workspaces",
-    "build": "npm run build --workspaces",
-    "dev:demo": "node scripts/demo.mjs"
+    "dev": "npm run dev --workspace=apps/backend --workspace=apps/frontend",
+    "build": "npm run build --workspace=apps/backend --workspace=apps/frontend",
+    "dev:demo": "node scripts/demo.mjs",
+    "desktop:build": "npm run package:mac --workspace=apps/desktop",
+    "desktop:install": "npm run install:mac --workspace=apps/desktop"
   }
 }

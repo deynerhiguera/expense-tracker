@@ -4,9 +4,11 @@ import { AppModule } from './app.module';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
+  app.enableShutdownHooks();
 
   const allowedOrigins = [
     'http://localhost:61937',
+    'http://localhost:61939',
     'http://localhost:5173',
     'http://localhost:3000',
     process.env.FRONTEND_URL || 'http://localhost:61937',

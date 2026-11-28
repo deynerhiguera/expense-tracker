@@ -76,7 +76,7 @@ export const YearlyBills: React.FC<{ expenses: Expense[]; className?: string }> 
                     {formatCop(b.amount)}
                   </div>
                   <div className="mono text-[10px] text-zinc-400 tabular-nums">
-                    COP ≈ {formatUsd(b.amount)}
+                    {formatUsd(b.amount)}
                   </div>
                 </div>
               </div>

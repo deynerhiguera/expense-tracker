@@ -22,9 +22,9 @@ export const formatUsd = (copAmount: number): string => {
   return `${usd < 0 ? '-' : ''}US$ ${PLAIN_FORMATTER.format(Math.abs(usd))}`;
 };
 
-const USD_SEPARATOR = ' COP ≈ ';
+const USD_SEPARATOR = ' ';
 
-// "$ 1.250.000 COP ≈ US$ 310"
+// "$ 1.250.000 US$ 310"
 export const formatCurrency = (amount: number): string =>
   `${formatCop(amount)}${USD_SEPARATOR}${formatUsd(amount)}`;
 
@@ -33,11 +33,11 @@ export const formatCurrency = (amount: number): string =>
 export const splitCurrency = (
   value: string,
 ): { cop: string; usd: string | null } => {
-  const i = value.lastIndexOf(USD_SEPARATOR);
+  const i = value.lastIndexOf(USD_SEPARATOR + 'US$');
   if (i === -1) return { cop: value, usd: null };
   return {
     cop: value.slice(0, i),
-    usd: `COP ≈ ${value.slice(i + USD_SEPARATOR.length)}`,
+    usd: value.slice(i + USD_SEPARATOR.length),
   };
 };
 

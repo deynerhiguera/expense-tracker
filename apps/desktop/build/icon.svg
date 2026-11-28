@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <rect width="1024" height="1024" rx="224" fill="#18181b"/>
+  <text x="512" y="470" font-family="SF Mono, Menlo, monospace" font-size="220" font-weight="700"
+        fill="#ffffff" text-anchor="middle" dominant-baseline="middle">~/et</text>
+  <text x="512" y="660" font-family="SF Mono, Menlo, monospace" font-size="150" font-weight="700"
+        fill="#34d399" text-anchor="middle" dominant-baseline="middle">$</text>
+</svg>

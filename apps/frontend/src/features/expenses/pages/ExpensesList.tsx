@@ -1,5 +1,4 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import {
   Search,
   Plus,
@@ -50,7 +49,6 @@ const accentColor = (name: string) => {
 };
 
 export const ExpensesList: React.FC = () => {
-  const navigate = useNavigate();
   const { expenses, fetchExpenses, deleteExpense, updateExpense } = useExpenseStore();
   const { categories, fetchCategories } = useCategoriesStore();
   const [showModal, setShowModal] = useState(false);

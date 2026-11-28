@@ -218,7 +218,6 @@ export const Dashboard: React.FC = () => {
       .sort((a, b) => b.total - a.total);
   }, [categoriesData]);
 
-  const paidTotal = filteredCategories.reduce((s, c) => s + c.paid, 0);
   const unpaidTotal = filteredCategories.reduce((s, c) => s + c.unpaid, 0);
 
   // Outstanding debts = categories that still carry an unpaid balance.

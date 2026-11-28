@@ -57,7 +57,7 @@ export const RealNumberCard: React.FC<RealNumberCardProps> = ({
             {formatCop(left)}
           </div>
           <div className="mono text-sm text-zinc-500 tabular-nums mt-1">
-            COP ≈ {formatUsd(left)}
+            {formatUsd(left)}
           </div>
           <span className={`inline-flex items-center gap-1 mono text-[11px] px-2 py-0.5 rounded mt-2 ${tone.soft}`}>
             <Target size={11} />

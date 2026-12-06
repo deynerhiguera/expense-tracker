@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { expensesService, type Expense } from '../services/expensesService';
+import { useDebtsStore } from './debtsStore';
 
 interface ExpenseStore {
   expenses: Expense[];
@@ -61,11 +62,18 @@ export const useExpenseStore = create<ExpenseStore>((set) => ({
   deleteExpense: async (id) => {
     set({ loading: true, error: null });
     try {
+      const removed = useExpenseStore
+        .getState()
+        .expenses.find((e) => (e.id ?? e._id) === id);
       await expensesService.delete(id);
       set((state) => ({
         expenses: state.expenses.filter((e) => (e.id ?? e._id) !== id),
         loading: false,
       }));
+      // Deleting an installment payment makes that installment unpaid again.
+      if (removed?.debtId) {
+        await useDebtsStore.getState().fetchDebts();
+      }
     } catch (error) {
       set({ error: 'Failed to delete expense', loading: false });
       throw error;

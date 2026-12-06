@@ -8,6 +8,9 @@ interface RealNumberCardProps {
   // Loan installments due in the selected range that are still unpaid.
   // Paid installments are already recorded as expenses.
   installmentsDue: number;
+  // Unpaid installments from earlier months you skipped — still owed.
+  installmentsBehind: number;
+  behindCount: number;
   rangeLabel: string;
 }
 
@@ -32,9 +35,11 @@ export const RealNumberCard: React.FC<RealNumberCardProps> = ({
   income,
   expenses,
   installmentsDue,
+  installmentsBehind,
+  behindCount,
   rangeLabel,
 }) => {
-  const left = income - expenses - installmentsDue;
+  const left = income - expenses - installmentsDue - installmentsBehind;
   const positive = left >= 0;
   const pct = income > 0 ? (left / income) * 100 : 0;
 
@@ -66,6 +71,17 @@ export const RealNumberCard: React.FC<RealNumberCardProps> = ({
           <Row label="income" value={income} />
           <Row label="expenses" value={expenses} sign="−" />
           <Row label="installments still due" value={installmentsDue} sign="−" />
+          {installmentsBehind > 0 && (
+            <div className="flex items-baseline justify-between gap-6">
+              <span className="text-rose-600">
+                <span className="text-zinc-400 mr-1">−</span>
+                behind ({behindCount} {behindCount === 1 ? 'installment' : 'installments'})
+              </span>
+              <span className="tabular-nums text-rose-600 font-medium whitespace-nowrap">
+                {formatCurrency(installmentsBehind)}
+              </span>
+            </div>
+          )}
           <div className="border-t border-zinc-100 pt-1.5 flex items-baseline justify-between gap-6">
             <span className="text-zinc-700 font-semibold">= your real number</span>
             <span className={`tabular-nums font-semibold whitespace-nowrap ${tone.text}`}>

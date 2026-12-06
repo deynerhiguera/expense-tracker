@@ -34,8 +34,17 @@ export class Expense extends Document {
   @Prop({ default: false })
   yearly: boolean;
 
+  // Set when the expense records a paid debt installment (see DebtsService).
+  // Deleting the expense un-marks that installment.
+  @Prop()
+  debtId?: string;
+
+  @Prop()
+  debtPeriod?: string; // "YYYY-MM" of the installment
+
   @Prop({ required: true })
   userId: string;
 }
 
 export const ExpenseSchema = SchemaFactory.createForClass(Expense);
+ExpenseSchema.index({ userId: 1, debtId: 1, debtPeriod: 1 });

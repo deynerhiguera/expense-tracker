@@ -2,12 +2,16 @@ import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { Expense } from './schemas/expense.schema';
+import { Debt } from '../debts/schemas/debt.schema';
 import { CreateExpenseDto } from './dto/create-expense.dto';
 import { UpdateExpenseDto } from './dto/update-expense.dto';
 
 @Injectable()
 export class ExpensesService {
-  constructor(@InjectModel(Expense.name) private expenseModel: Model<Expense>) {}
+  constructor(
+    @InjectModel(Expense.name) private expenseModel: Model<Expense>,
+    @InjectModel(Debt.name) private debtModel: Model<Debt>,
+  ) {}
 
   async create(userId: string, createExpenseDto: CreateExpenseDto) {
     const expense = new this.expenseModel({
@@ -34,7 +38,15 @@ export class ExpensesService {
   }
 
   async remove(id: string, userId: string) {
-    return this.expenseModel.findOneAndDelete({ _id: id, userId });
+    const expense = await this.expenseModel.findOneAndDelete({ _id: id, userId });
+    // A deleted installment payment means that installment is unpaid again.
+    if (expense?.debtId && expense.debtPeriod) {
+      await this.debtModel.updateOne(
+        { _id: expense.debtId, userId, 'installments.period': expense.debtPeriod },
+        { $set: { 'installments.$.paid': false } },
+      );
+    }
+    return expense;
   }
 
   async getMonthlyTotal(userId: string, date: Date) {

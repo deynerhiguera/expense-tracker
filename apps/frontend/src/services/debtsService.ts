@@ -46,6 +46,19 @@ export const debtsService = {
     return response.data;
   },
 
+  // Mark one installment paid/unpaid; the backend records (or removes) the
+  // matching expense so it shows on the expenses page and in the real number.
+  setInstallmentPaid: async (
+    id: string,
+    period: string,
+    paid: boolean,
+  ): Promise<Debt> => {
+    const response = await api.patch(`/debts/${id}/installments/${period}`, {
+      paid,
+    });
+    return response.data;
+  },
+
   delete: async (id: string): Promise<void> => {
     await api.delete(`/debts/${id}`);
   },

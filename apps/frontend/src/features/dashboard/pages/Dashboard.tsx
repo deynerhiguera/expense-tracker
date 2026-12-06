@@ -34,6 +34,7 @@ import { RealNumberCard } from '../components/RealNumberCard';
 import { YearlyBills } from '../components/YearlyBills';
 import { CheckInStreak } from '../components/CheckInStreak';
 import { useDebtsStore } from '../../../stores/debtsStore';
+import { openInstallments } from '../../../utils/installments';
 import { AddExpenseModal } from '../../../components/modals/AddExpenseModal';
 import { useAnalyticsStore } from '../../../stores/analyticsStore';
 import { useExpenseStore } from '../../../stores/expenseStore';
@@ -173,26 +174,9 @@ export const Dashboard: React.FC = () => {
       .slice(0, 8);
   }, [inRange, todayMs]);
 
-  // Loan installments due in the selected range that are still unpaid
-  // (paid ones are already recorded as expenses). All-time → up to this month.
-  const installmentsDue = useMemo(() => {
-    const now = new Date();
-    const endOfThisMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
-    return loans.reduce((sum, loan) => {
-      return (
-        sum +
-        loan.installments
-          .filter((i) => {
-            if (i.paid) return false;
-            const [y, m] = i.period.split('-').map(Number);
-            const lastDay = new Date(y, m, 0).getDate();
-            const due = new Date(y, m - 1, Math.min(loan.paymentDay, lastDay));
-            return range ? rangeContains(range, due) : due <= endOfThisMonth;
-          })
-          .reduce((s, i) => s + i.amount, 0)
-      );
-    }, 0);
-  }, [loans, range]);
+  // Loan installments still owed for the selected range: the ones due in it
+  // plus any earlier months you skipped (paid ones are already expenses).
+  const installments = useMemo(() => openInstallments(loans, range), [loans, range]);
 
   const totalExpenses = summary?.expenses ?? 0;
   const totalIncome = summary?.income ?? 0;
@@ -308,7 +292,9 @@ export const Dashboard: React.FC = () => {
       <RealNumberCard
         income={totalIncome}
         expenses={totalExpenses}
-        installmentsDue={installmentsDue}
+        installmentsDue={installments.dueTotal}
+        installmentsBehind={installments.behindTotal}
+        behindCount={installments.behind.length}
         rangeLabel={describeRange(range, dateRange.preset)}
       />
 

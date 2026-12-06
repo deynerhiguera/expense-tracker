@@ -3,10 +3,14 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { ExpensesService } from './expenses.service';
 import { ExpensesController } from './expenses.controller';
 import { Expense, ExpenseSchema } from './schemas/expense.schema';
+import { Debt, DebtSchema } from '../debts/schemas/debt.schema';
 
 @Module({
   imports: [
-    MongooseModule.forFeature([{ name: Expense.name, schema: ExpenseSchema }]),
+    MongooseModule.forFeature([
+      { name: Expense.name, schema: ExpenseSchema },
+      { name: Debt.name, schema: DebtSchema },
+    ]),
   ],
   providers: [ExpensesService],
   controllers: [ExpensesController]

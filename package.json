@@ -6,7 +6,8 @@
   "workspaces": [
     "apps/backend",
     "apps/frontend",
-    "apps/desktop"
+    "apps/desktop",
+    "apps/mcp"
   ],
   "scripts": {
     "install-all": "npm install",

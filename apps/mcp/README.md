@@ -14,6 +14,10 @@ The backend must be running: the desktop app, `npm run dev`, or the background s
 | Categories | `list_categories`, `add_category` |
 | Debts | `list_debts`, `add_debt`, `set_installment_paid` |
 
+## Dates
+
+All dates are Bogotá calendar days (`YYYY-MM-DD`), handled by the same helper the backend uses.
+
 ## Configuration
 
 By default it reads `PORT`, `ADMIN_EMAIL` and `ADMIN_PASSWORD` from `apps/backend/.env`, so no credentials need to live in the Claude Desktop config. To override them, see `.env.example`.
@@ -27,13 +31,16 @@ Node 22.18+ runs `src/index.ts` directly; there's no build step. Add this to `~/
   "mcpServers": {
     "expense-tracker": {
       "command": "/opt/homebrew/bin/node",
-      "args": ["/absolute/path/to/repo/apps/mcp/src/index.ts"]
+      "args": [
+        "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON",
+        "/absolute/path/to/repo/apps/mcp/src/index.ts"
+      ]
     }
   }
 }
 ```
 
-Use an absolute path to `node`, because Claude Desktop doesn't load your shell's `PATH`.
+The flag silences a harmless warning about the shared date helper it imports from `apps/backend/src/common/dates.ts`. Use an absolute path to `node`, because Claude Desktop doesn't load your shell's `PATH`.
 
 ## Debug
 

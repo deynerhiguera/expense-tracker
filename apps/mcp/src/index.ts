@@ -15,6 +15,8 @@ import { fileURLToPath } from 'node:url';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { z } from 'zod';
+// Shared with the backend and frontend: dates are Bogotá calendar days.
+import { localDateKey, todayKey } from '../../backend/src/common/dates.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -125,8 +127,8 @@ function safe<A>(fn: (args: A) => Promise<unknown>) {
 
 const isoDate = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}/, 'Use YYYY-MM-DD')
-  .describe('Date as YYYY-MM-DD');
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD')
+  .describe('Local calendar date in Bogotá, YYYY-MM-DD');
 const period = z
   .string()
   .regex(/^\d{4}-\d{2}$/, 'Use YYYY-MM')
@@ -135,20 +137,12 @@ const id = z.string().min(1).describe('Record id (_id)');
 
 type Dated = { date: string; category?: string; description?: string; source?: string };
 
-// Dates are stored as UTC midnight of the chosen day (same as the web app
-// sends them), so filter on the calendar-day part.
+// Filter on the Bogotá calendar day each record falls on.
 function inRange<T extends Dated>(rows: T[], from?: string, to?: string): T[] {
   return rows.filter((r) => {
-    const day = String(r.date).slice(0, 10);
-    return (!from || day >= from.slice(0, 10)) && (!to || day <= to.slice(0, 10));
+    const day = localDateKey(r.date);
+    return (!from || day >= from) && (!to || day <= to);
   });
-}
-
-// Local calendar date, not UTC (in Colombia UTC is already tomorrow after 7pm).
-function today(): string {
-  const d = new Date();
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
 const newestFirst = <T extends Dated>(rows: T[]) =>
@@ -164,7 +158,7 @@ server.registerTool(
   {
     title: 'Financial summary',
     description:
-      'Totals of income, expenses and balance for a date range. With no dates, covers all time.',
+      'Totals of income, expenses and balance between two Bogotá calendar dates (inclusive). "period" is YYYY-MM for a range inside one month, otherwise a range label. With no dates, covers all time.',
     inputSchema: { from: isoDate.optional(), to: isoDate.optional() },
   },
   safe(({ from, to }) => api('GET', '/analytics/summary', undefined, { from, to })),
@@ -244,7 +238,7 @@ server.registerTool(
     },
   },
   safe(({ date, ...rest }) =>
-    api('POST', '/expenses', { ...rest, date: date ?? today() }),
+    api('POST', '/expenses', { ...rest, date: date ?? todayKey() }),
   ),
 );
 
@@ -310,7 +304,7 @@ server.registerTool(
     },
   },
   safe(({ date, ...rest }) =>
-    api('POST', '/income', { ...rest, date: date ?? today() }),
+    api('POST', '/income', { ...rest, date: date ?? todayKey() }),
   ),
 );
 

@@ -1,4 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { getModelToken } from '@nestjs/mongoose';
+import { Income } from '../income/schemas/income.schema';
 import { IncomeService } from './income.service';
 
 describe('IncomeService', () => {
@@ -6,7 +8,10 @@ describe('IncomeService', () => {
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
-      providers: [IncomeService],
+      providers: [
+        IncomeService,
+        { provide: getModelToken(Income.name), useValue: {} },
+      ],
     }).compile();
 
     service = module.get<IncomeService>(IncomeService);

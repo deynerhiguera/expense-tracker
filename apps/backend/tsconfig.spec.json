@@ -1,0 +1,9 @@
+{
+  // Used only by ts-jest. ts-jest is hoisted to the repo root and resolves
+  // TypeScript 6 there, which needs an explicit rootDir and rejects baseUrl.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "ignoreDeprecations": "6.0"
+  }
+}

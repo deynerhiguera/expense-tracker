@@ -386,30 +386,20 @@ server.registerTool(
   'set_installment_paid',
   {
     title: 'Mark debt installment paid',
-    description: 'Mark one installment of a debt as paid or unpaid.',
+    description:
+      'Mark one installment of a debt as paid or unpaid. Paying records it as an expense ' +
+      '(category "Debts") dated the day it was paid; un-paying removes that expense.',
     inputSchema: {
       id: id.describe('Debt id'),
       period: period.describe('Installment month, YYYY-MM'),
       paid: z.boolean().default(true),
+      paidOn: isoDate.optional().describe('Day the money left, YYYY-MM-DD (Bogotá). Defaults to today.'),
     },
     annotations: { idempotentHint: true },
   },
-  safe(async ({ id, period, paid }) => {
-    type Installment = { period: string; amount: number; paid: boolean };
-    const debts = await api<{ _id: string; installments: Installment[] }[]>('GET', '/debts');
-    const debt = debts.find((d) => d._id === id);
-    if (!debt) throw new Error(`Debt ${id} not found`);
-    if (!debt.installments.some((i) => i.period === period)) {
-      throw new Error(`Debt ${id} has no installment for ${period}`);
-    }
-    // The API replaces the whole schedule, same as the web app does.
-    const installments = debt.installments.map(({ period: p, amount, paid: wasPaid }) => ({
-      period: p,
-      amount,
-      paid: p === period ? paid : wasPaid,
-    }));
-    return api('PATCH', `/debts/${id}`, { installments });
-  }),
+  safe(({ id, period, paid, paidOn }) =>
+    api('PATCH', `/debts/${id}/installments/${period}`, { paid, ...(paidOn ? { paidOn } : {}) }),
+  ),
 );
 
 const transport = new StdioServerTransport();

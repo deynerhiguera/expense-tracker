@@ -1,17 +1,27 @@
-import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  NotFoundException,
+  OnModuleInit,
+} from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { Debt } from './schemas/debt.schema';
 import { CreateDebtDto } from './dto/create-debt.dto';
 import { UpdateDebtDto } from './dto/update-debt.dto';
+import { SetInstallmentPaidDto } from './dto/set-installment-paid.dto';
+import { Expense } from '../expenses/schemas/expense.schema';
 import { UsersService } from '../users/users.service';
-import { addMonths } from '../common/dates';
+import { addMonths, localNoon, todayKey } from '../common/dates';
 
 interface InstallmentSeed {
   period: string;
   amount: number;
   paid: boolean;
 }
+
+// Expenses created from paid installments land in this category.
+export const DEBT_EXPENSE_CATEGORY = 'Debts';
 
 // Build a uniform schedule: `totalMonths` equal installments starting at
 // `startMonth`, with the ones in `paidPeriods` marked paid.
@@ -34,6 +44,7 @@ export class DebtsService implements OnModuleInit {
 
   constructor(
     @InjectModel(Debt.name) private debtModel: Model<Debt>,
+    @InjectModel(Expense.name) private expenseModel: Model<Expense>,
     private readonly usersService: UsersService,
   ) {}
 
@@ -59,14 +70,101 @@ export class DebtsService implements OnModuleInit {
     return this.debtModel.find({ userId }).sort({ createdAt: 1 });
   }
 
-  update(id: string, userId: string, dto: UpdateDebtDto) {
-    return this.debtModel.findOneAndUpdate({ _id: id, userId }, dto, {
-      new: true,
+  // Replacing the schedule (edit form, MCP) keeps the linked expenses in
+  // step too: an installment that flips to paid gets its expense, one that
+  // flips back to unpaid (or disappears) loses it.
+  async update(id: string, userId: string, dto: UpdateDebtDto) {
+    const before = await this.debtModel.findOne({ _id: id, userId });
+    if (!before) return null;
+    const wasPaid = new Map(before.installments.map((i) => [i.period, i.paid]));
+
+    const debt = await this.debtModel.findOneAndUpdate({ _id: id, userId }, dto, {
+      returnDocument: 'after',
     });
+    if (!debt) return null;
+
+    const now = new Map(debt.installments.map((i) => [i.period, i]));
+    for (const inst of debt.installments) {
+      if (inst.paid !== (wasPaid.get(inst.period) ?? false)) {
+        await this.syncInstallmentExpense(debt, inst.period, inst.paid);
+      } else if (inst.paid) {
+        // Still paid: refresh the name/amount if they were edited.
+        await this.syncInstallmentExpense(debt, inst.period, true);
+      }
+    }
+    for (const [period, paid] of wasPaid) {
+      if (paid && !now.has(period)) {
+        await this.syncInstallmentExpense(debt, period, false);
+      }
+    }
+    return debt;
   }
 
-  remove(id: string, userId: string) {
-    return this.debtModel.findOneAndDelete({ _id: id, userId });
+  // Mark one installment paid/unpaid. Paying records an expense (so it shows
+  // on the expenses page and counts in the real number); un-paying removes it.
+  async setInstallmentPaid(
+    id: string,
+    userId: string,
+    period: string,
+    dto: SetInstallmentPaidDto,
+  ) {
+    const debt = await this.debtModel.findOne({ _id: id, userId });
+    if (!debt) throw new NotFoundException('Debt not found');
+
+    const installment = debt.installments.find((i) => i.period === period);
+    if (!installment) throw new NotFoundException('Installment not found');
+
+    installment.paid = dto.paid;
+    debt.markModified('installments');
+    await debt.save();
+
+    await this.syncInstallmentExpense(debt, period, dto.paid, dto.paidOn);
+    return debt;
+  }
+
+  // The expense that records one paid installment, keyed by debt + period.
+  // Upsert, so marking paid twice never duplicates it. The date is the day
+  // you pay (Bogotá noon, like every stored date), so catching up on a month
+  // you were behind counts in the month the money actually left.
+  private async syncInstallmentExpense(
+    debt: Debt,
+    period: string,
+    paid: boolean,
+    paidOn?: Date,
+  ) {
+    const userId = debt.userId;
+    const link = { userId, debtId: debt._id.toString(), debtPeriod: period };
+    if (!paid) {
+      await this.expenseModel.deleteMany(link);
+      return;
+    }
+    const installment = debt.installments.find((i) => i.period === period);
+    if (!installment) return;
+    await this.expenseModel.findOneAndUpdate(
+      link,
+      {
+        $set: {
+          description: `${debt.name} · installment ${period}`,
+          amount: installment.amount,
+          category: DEBT_EXPENSE_CATEGORY,
+          paid: true,
+        },
+        $setOnInsert: { date: paidOn ?? localNoon(todayKey()) },
+      },
+      { upsert: true },
+    );
+  }
+
+  async remove(id: string, userId: string) {
+    const debt = await this.debtModel.findOneAndDelete({ _id: id, userId });
+    // Keep the history of what was paid, but detach it from the gone debt.
+    if (debt) {
+      await this.expenseModel.updateMany(
+        { userId, debtId: id },
+        { $unset: { debtId: '', debtPeriod: '' } },
+      );
+    }
+    return debt;
   }
 
   // Seed the starter debts for the admin user. Also migrates away any

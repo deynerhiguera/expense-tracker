@@ -5,6 +5,7 @@ import {
   type DebtPatch,
   type NewDebtInput,
 } from '../services/debtsService';
+import { useExpenseStore } from './expenseStore';
 
 const idOf = (d: Debt) => d.id ?? d._id ?? '';
 
@@ -16,7 +17,8 @@ interface DebtsStore {
   addDebt: (debt: NewDebtInput) => Promise<void>;
   updateDebt: (id: string, patch: DebtPatch) => Promise<void>;
   deleteDebt: (id: string) => Promise<void>;
-  // Toggle a single installment month paid/unpaid (optimistic).
+  // Toggle a single installment month paid/unpaid (optimistic). Paying
+  // records an expense; un-paying removes it.
   togglePeriod: (id: string, period: string) => Promise<void>;
 }
 
@@ -57,8 +59,11 @@ export const useDebtsStore = create<DebtsStore>((set, get) => ({
     const debt = get().debts.find((d) => idOf(d) === id);
     if (!debt) return;
 
+    const target = debt.installments.find((inst) => inst.period === period);
+    if (!target) return;
+    const paid = !target.paid;
     const installments = debt.installments.map((inst) =>
-      inst.period === period ? { ...inst, paid: !inst.paid } : inst,
+      inst.period === period ? { ...inst, paid } : inst,
     );
 
     // Optimistic update so the checkbox feels instant.
@@ -69,7 +74,10 @@ export const useDebtsStore = create<DebtsStore>((set, get) => ({
     }));
 
     try {
-      await debtsService.update(id, { installments });
+      await debtsService.setInstallmentPaid(id, period, paid);
+      // The linked expense changed server-side; refresh so the expenses page
+      // and the dashboard's real number pick it up.
+      await useExpenseStore.getState().fetchExpenses();
     } catch (error) {
       // Revert on failure.
       set((state) => ({

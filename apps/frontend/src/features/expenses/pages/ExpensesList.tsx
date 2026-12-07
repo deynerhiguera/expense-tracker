@@ -23,6 +23,9 @@ import {
 import { AddExpenseModal } from '../../../components/modals/AddExpenseModal';
 import { useExpenseStore } from '../../../stores/expenseStore';
 import { useCategoriesStore } from '../../../stores/categoriesStore';
+import { useDebtsStore } from '../../../stores/debtsStore';
+import { openInstallments } from '../../../utils/installments';
+import { InstallmentsToPay } from '../components/InstallmentsToPay';
 import { formatCurrency, formatDate } from '../../../utils/format';
 import {
   presetToRange,
@@ -51,6 +54,7 @@ const accentColor = (name: string) => {
 export const ExpensesList: React.FC = () => {
   const { expenses, fetchExpenses, deleteExpense, updateExpense } = useExpenseStore();
   const { categories, fetchCategories } = useCategoriesStore();
+  const { debts, fetchDebts } = useDebtsStore();
   const [showModal, setShowModal] = useState(false);
   const [query, setQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('');
@@ -62,12 +66,15 @@ export const ExpensesList: React.FC = () => {
   useEffect(() => {
     fetchExpenses();
     fetchCategories();
-  }, [fetchExpenses, fetchCategories]);
+    fetchDebts().catch(() => undefined);
+  }, [fetchExpenses, fetchCategories, fetchDebts]);
 
   const range = useMemo(
     () => presetToRange(dateRange.preset, dateRange.custom),
     [dateRange]
   );
+
+  const installments = useMemo(() => openInstallments(debts, range), [debts, range]);
 
   // Prefer the categories from the store; fall back to whatever's in expenses
   // (covers legacy data where the category isn't in the categories collection).
@@ -121,9 +128,16 @@ export const ExpensesList: React.FC = () => {
     }
   };
 
-  const handleTogglePaid = async (e: { id?: string; _id?: string; paid?: boolean }) => {
+  const handleTogglePaid = async (e: {
+    id?: string;
+    _id?: string;
+    paid?: boolean;
+    debtId?: string;
+  }) => {
     const id = e.id ?? e._id;
     if (!id) return;
+    // Installment payments are managed from the debts page (or deleted here).
+    if (e.debtId) return;
     await updateExpense(id, { paid: !e.paid });
   };
 
@@ -143,7 +157,11 @@ export const ExpensesList: React.FC = () => {
   const handleDelete = async (id?: string) => {
     const realId = id;
     if (!realId) return;
-    if (!window.confirm('Delete this expense? This cannot be undone.')) return;
+    const linked = expenses.find((e) => (e.id ?? e._id) === realId)?.debtId;
+    const msg = linked
+      ? 'Delete this installment payment? The installment will be marked unpaid on the debts page.'
+      : 'Delete this expense? This cannot be undone.';
+    if (!window.confirm(msg)) return;
     await deleteExpense(realId);
   };
 
@@ -201,6 +219,8 @@ export const ExpensesList: React.FC = () => {
           accent="violet"
         />
       </div>
+
+      <InstallmentsToPay open={installments} />
 
       <Card
         title="// expenses.json"
@@ -366,6 +386,11 @@ export const ExpensesList: React.FC = () => {
                       <span className={`pill whitespace-nowrap ${accentColor(e.category)}`}>
                         {e.category}
                       </span>
+                      {e.debtId && (
+                        <span className="pill whitespace-nowrap bg-zinc-100 text-zinc-600 ml-1">
+                          debt
+                        </span>
+                      )}
                     </Td>
                     <Td align="right">
                       <span
@@ -380,6 +405,7 @@ export const ExpensesList: React.FC = () => {
                       <button
                         onClick={() => handleTogglePaid(e)}
                         className="inline-flex"
+                        title={e.debtId ? 'Installment payment — manage it on the debts page' : undefined}
                       >
                         <span
                           className={`pill ${

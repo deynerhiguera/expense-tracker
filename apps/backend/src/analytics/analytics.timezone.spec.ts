@@ -4,6 +4,7 @@ import { AnalyticsService } from './analytics.service';
 import { Expense, ExpenseSchema } from '../expenses/schemas/expense.schema';
 import { Income, IncomeSchema } from '../income/schemas/income.schema';
 import { ExpensesService } from '../expenses/expenses.service';
+import { Debt, DebtSchema } from '../debts/schemas/debt.schema';
 import { monthRange, resolveRange } from '../common/dates';
 
 // Runs the real aggregation pipelines against an in-memory MongoDB, so the
@@ -23,7 +24,7 @@ describe('Analytics in America/Bogota time (integration)', () => {
     expenseModel = conn.model<Expense>(Expense.name, ExpenseSchema);
     incomeModel = conn.model<Income>(Income.name, IncomeSchema);
     analytics = new AnalyticsService(expenseModel, incomeModel);
-    expenses = new ExpensesService(expenseModel);
+    expenses = new ExpensesService(expenseModel, conn.model<Debt>(Debt.name, DebtSchema));
 
     const expense = (description: string, amount: number, date: string) => ({
       userId,

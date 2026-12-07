@@ -3,6 +3,14 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { Expense } from '../expenses/schemas/expense.schema';
 import { Income } from '../income/schemas/income.schema';
+import {
+  APP_TIME_ZONE,
+  LocalRange,
+  addMonths,
+  firstDayOfMonth,
+  localMonthKey,
+  startOfLocalDay,
+} from '../common/dates';
 
 export interface MonthlyTrendData {
   month: string;
@@ -17,32 +25,22 @@ export class AnalyticsService {
     @InjectModel(Income.name) private incomeModel: Model<Income>,
   ) {}
 
-  private pad(n: number): string {
-    return String(n).padStart(2, '0');
-  }
-
-  private monthKey(d: Date): string {
-    return `${d.getFullYear()}-${this.pad(d.getMonth() + 1)}`;
-  }
-
-  private monthRange(date: Date): { start: Date; end: Date; key: string } {
-    const year = date.getFullYear();
-    const month = date.getMonth();
-    const start = new Date(year, month, 1, 0, 0, 0, 0);
-    const end = new Date(year, month + 1, 1, 0, 0, 0, 0);
-    return { start, end, key: `${year}-${this.pad(month + 1)}` };
-  }
-
-  async getSummary(userId: string, from?: Date, to?: Date) {
+  private dateMatch(range: LocalRange | null) {
     // No range → all time (no date filter).
-    const dateMatch = from && to ? { date: { $gte: from, $lte: to } } : {};
-    const key = from
-      ? `${from.getFullYear()}-${this.pad(from.getMonth() + 1)}`
-      : 'all-time';
+    return range ? { date: { $gte: range.start, $lte: range.end } } : {};
+  }
+
+  async getSummary(userId: string, range: LocalRange | null) {
+    const dateMatch = this.dateMatch(range);
 
     const [expenseAgg, incomeAgg] = await Promise.all([
       this.expenseModel
-        .aggregate([
+        .aggregate<{
+          total: number;
+          paid: number;
+          unpaid: number;
+          count: number;
+        }>([
           { $match: { userId, ...dateMatch } },
           {
             $group: {
@@ -64,7 +62,9 @@ export class AnalyticsService {
         ])
         .exec(),
       this.incomeModel
-        .aggregate([
+        .aggregate<{
+          total: number;
+        }>([
           { $match: { userId, ...dateMatch } },
           { $group: { _id: null, total: { $sum: '$amount' } } },
         ])
@@ -74,9 +74,9 @@ export class AnalyticsService {
     const expenses = expenseAgg[0]?.total ?? 0;
     const income = incomeAgg[0]?.total ?? 0;
     return {
-      period: key,
-      from: from?.toISOString() ?? null,
-      to: to?.toISOString() ?? null,
+      period: range?.period ?? 'all-time',
+      from: range?.from ?? null,
+      to: range?.to ?? null,
       income,
       expenses,
       paid: expenseAgg[0]?.paid ?? 0,
@@ -86,9 +86,8 @@ export class AnalyticsService {
     };
   }
 
-  async getExpensesByCategory(userId: string, from?: Date, to?: Date) {
-    // No range → all time (no date filter).
-    const dateMatch = from && to ? { date: { $gte: from, $lte: to } } : {};
+  async getExpensesByCategory(userId: string, range: LocalRange | null) {
+    const dateMatch = this.dateMatch(range);
     return this.expenseModel
       .aggregate([
         { $match: { userId, ...dateMatch } },
@@ -117,71 +116,46 @@ export class AnalyticsService {
   async getMonthlyTrend(
     userId: string,
     months: number = 6,
+    now: Date = new Date(),
   ): Promise<MonthlyTrendData[]> {
-    const now = new Date();
-    const cutoff = new Date(
-      now.getFullYear(),
-      now.getMonth() - (months - 1),
-      1,
-    );
+    const firstMonth = addMonths(localMonthKey(now), -(months - 1));
+    const cutoff = startOfLocalDay(firstDayOfMonth(firstMonth));
+
+    // Group by the Bogotá calendar month, not the UTC one.
+    const byLocalMonth = (model: Model<Expense> | Model<Income>) =>
+      (model as Model<Expense>)
+        .aggregate<{ _id: string; total: number }>([
+          { $match: { userId, date: { $gte: cutoff } } },
+          {
+            $group: {
+              _id: {
+                $dateToString: {
+                  format: '%Y-%m',
+                  date: '$date',
+                  timezone: APP_TIME_ZONE,
+                },
+              },
+              total: { $sum: '$amount' },
+            },
+          },
+        ])
+        .exec();
 
     const [expenseAgg, incomeAgg] = await Promise.all([
-      this.expenseModel
-        .aggregate<{ _id: { y: number; m: number }; total: number }>([
-          { $match: { userId, date: { $gte: cutoff } } },
-          {
-            $group: {
-              _id: {
-                y: { $year: '$date' },
-                m: { $month: '$date' },
-              },
-              total: { $sum: '$amount' },
-            },
-          },
-        ])
-        .exec(),
-      this.incomeModel
-        .aggregate<{ _id: { y: number; m: number }; total: number }>([
-          { $match: { userId, date: { $gte: cutoff } } },
-          {
-            $group: {
-              _id: {
-                y: { $year: '$date' },
-                m: { $month: '$date' },
-              },
-              total: { $sum: '$amount' },
-            },
-          },
-        ])
-        .exec(),
+      byLocalMonth(this.expenseModel),
+      byLocalMonth(this.incomeModel),
     ]);
+    const expenses = new Map(expenseAgg.map((e) => [e._id, e.total]));
+    const income = new Map(incomeAgg.map((i) => [i._id, i.total]));
 
-    const monthMap = new Map<string, { expenses: number; income: number }>();
-    for (const e of expenseAgg) {
-      const key = `${e._id.y}-${this.pad(e._id.m)}`;
-      const cur = monthMap.get(key) ?? { expenses: 0, income: 0 };
-      cur.expenses = e.total;
-      monthMap.set(key, cur);
-    }
-    for (const i of incomeAgg) {
-      const key = `${i._id.y}-${this.pad(i._id.m)}`;
-      const cur = monthMap.get(key) ?? { expenses: 0, income: 0 };
-      cur.income = i.total;
-      monthMap.set(key, cur);
-    }
-
-    const results: MonthlyTrendData[] = [];
-    for (let i = months - 1; i >= 0; i--) {
-      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-      const key = this.monthKey(d);
-      const entry = monthMap.get(key) ?? { expenses: 0, income: 0 };
-      results.push({
-        month: key,
-        expenses: Number(entry.expenses) || 0,
-        income: Number(entry.income) || 0,
-      });
-    }
-    return results;
+    return Array.from({ length: months }, (_, i) => {
+      const month = addMonths(firstMonth, i);
+      return {
+        month,
+        expenses: Number(expenses.get(month)) || 0,
+        income: Number(income.get(month)) || 0,
+      };
+    });
   }
 
   async getTopExpenses(userId: string, limit: number = 10) {

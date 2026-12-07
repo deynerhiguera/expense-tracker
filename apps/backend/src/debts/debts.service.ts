@@ -5,21 +5,13 @@ import { Debt } from './schemas/debt.schema';
 import { CreateDebtDto } from './dto/create-debt.dto';
 import { UpdateDebtDto } from './dto/update-debt.dto';
 import { UsersService } from '../users/users.service';
+import { addMonths } from '../common/dates';
 
 interface InstallmentSeed {
   period: string;
   amount: number;
   paid: boolean;
 }
-
-const pad = (n: number) => String(n).padStart(2, '0');
-
-// Add `i` months to a "YYYY-MM" string, returning "YYYY-MM".
-const addMonths = (ym: string, i: number): string => {
-  const [y, m] = ym.split('-').map(Number);
-  const d = new Date(y, m - 1 + i, 1);
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
-};
 
 // Build a uniform schedule: `totalMonths` equal installments starting at
 // `startMonth`, with the ones in `paidPeriods` marked paid.
@@ -93,7 +85,10 @@ export class DebtsService implements OnModuleInit {
 
     // Drop debts saved in the old (uniform) shape so they can be re-seeded
     // with the new installment schedule.
-    await this.debtModel.deleteMany({ userId, installments: { $exists: false } });
+    await this.debtModel.deleteMany({
+      userId,
+      installments: { $exists: false },
+    });
 
     const existing = await this.debtModel.countDocuments({ userId });
     if (existing > 0) return;

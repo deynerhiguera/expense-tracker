@@ -4,10 +4,13 @@ import { Model } from 'mongoose';
 import { Expense } from './schemas/expense.schema';
 import { CreateExpenseDto } from './dto/create-expense.dto';
 import { UpdateExpenseDto } from './dto/update-expense.dto';
+import { LocalRange } from '../common/dates';
 
 @Injectable()
 export class ExpensesService {
-  constructor(@InjectModel(Expense.name) private expenseModel: Model<Expense>) {}
+  constructor(
+    @InjectModel(Expense.name) private expenseModel: Model<Expense>,
+  ) {}
 
   async create(userId: string, createExpenseDto: CreateExpenseDto) {
     const expense = new this.expenseModel({
@@ -37,26 +40,20 @@ export class ExpensesService {
     return this.expenseModel.findOneAndDelete({ _id: id, userId });
   }
 
-  async getMonthlyTotal(userId: string, date: Date) {
-    const start = new Date(date.getFullYear(), date.getMonth(), 1, 0, 0, 0, 0);
-    const end = new Date(date.getFullYear(), date.getMonth() + 1, 1, 0, 0, 0, 0);
-
+  async getMonthlyTotal(userId: string, { start, end }: LocalRange) {
     const result = await this.expenseModel.aggregate<{
       _id: null;
       total: number;
     }>([
-      { $match: { userId, date: { $gte: start, $lt: end } } },
+      { $match: { userId, date: { $gte: start, $lte: end } } },
       { $group: { _id: null, total: { $sum: '$amount' } } },
     ]);
     return result[0] || { _id: null, total: 0 };
   }
 
-  async getByCategory(userId: string, date: Date) {
-    const start = new Date(date.getFullYear(), date.getMonth(), 1, 0, 0, 0, 0);
-    const end = new Date(date.getFullYear(), date.getMonth() + 1, 1, 0, 0, 0, 0);
-
+  async getByCategory(userId: string, { start, end }: LocalRange) {
     return this.expenseModel.aggregate([
-      { $match: { userId, date: { $gte: start, $lt: end } } },
+      { $match: { userId, date: { $gte: start, $lte: end } } },
       {
         $group: {
           _id: '$category',

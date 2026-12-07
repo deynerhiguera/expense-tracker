@@ -3,6 +3,7 @@ import { X, Check } from 'lucide-react';
 import { Button, Input, CategorySelect } from '../ui';
 import { useExpenseStore } from '../../stores/expenseStore';
 import { formatAmountInput, parseAmountInput } from '../../utils/format';
+import { todayKey } from '../../utils/dates';
 
 interface AddExpenseModalProps {
   isOpen: boolean;
@@ -47,7 +48,7 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({ isOpen, onClos
     description: '',
     amount: '',
     category: '',
-    date: new Date().toISOString().split('T')[0],
+    date: todayKey(),
     paid: false,
     yearly: false,
   });
@@ -85,7 +86,7 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({ isOpen, onClos
         description: '',
         amount: '',
         category: '',
-        date: new Date().toISOString().split('T')[0],
+        date: todayKey(),
         paid: false,
         yearly: false,
       });

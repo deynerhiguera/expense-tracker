@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useAnalyticsStore } from '../stores/analyticsStore';
 import { useExpenseStore } from '../stores/expenseStore';
 import { useIncomeStore } from '../stores/incomeStore';
+import { localDateKey } from '../utils/dates';
 
 interface DateRange {
   from: Date;
@@ -34,8 +35,9 @@ export function useAnalyticsSync(range: DateRange | null, options: Options = {})
     fetchMonthlyTrend,
   } = useAnalyticsStore();
 
-  const fromIso = range?.from?.toISOString();
-  const toIso = range?.to?.toISOString();
+  // The API reads from/to as Bogotá calendar days.
+  const fromKey = range ? localDateKey(range.from) : undefined;
+  const toKey = range ? localDateKey(range.to) : undefined;
 
   // Trend refresh
   useEffect(() => {
@@ -45,15 +47,15 @@ export function useAnalyticsSync(range: DateRange | null, options: Options = {})
   // Summary + by-category refresh against the full range
   useEffect(() => {
     if (range) {
-      fetchSummary({ from: fromIso, to: toIso });
-      fetchExpensesByCategory({ from: fromIso, to: toIso });
+      fetchSummary({ from: fromKey, to: toKey });
+      fetchExpensesByCategory({ from: fromKey, to: toKey });
     } else {
       fetchSummary();
       fetchExpensesByCategory();
     }
   }, [
-    fromIso,
-    toIso,
+    fromKey,
+    toKey,
     expenses,
     incomes,
     fetchSummary,

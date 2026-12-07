@@ -3,6 +3,7 @@ import { Check, Clock, AlertCircle, RotateCcw } from 'lucide-react';
 import { Card } from '../../../components/ui';
 import { formatCurrency, formatDate } from '../../../utils/format';
 import { type Expense } from '../../../services/expensesService';
+import { daysBetween, localDateKey, todayKey } from '../../../utils/dates';
 
 interface PendingQueueProps {
   expenses: Expense[];
@@ -75,13 +76,7 @@ export const PendingQueue: React.FC<PendingQueueProps> = ({
           );
           const overdue = daysOld > 30 && !e.paid;
           // Calendar days until the bill's date (future bills: "due in 2d").
-          const due = new Date(e.date);
-          const startToday = new Date();
-          startToday.setHours(0, 0, 0, 0);
-          const dueDay = new Date(due.getFullYear(), due.getMonth(), due.getDate());
-          const daysAhead = Math.round(
-            (dueDay.getTime() - startToday.getTime()) / (1000 * 60 * 60 * 24),
-          );
+          const daysAhead = daysBetween(todayKey(), localDateKey(e.date));
           const isPaid = Boolean(e.paid);
           return (
             <div

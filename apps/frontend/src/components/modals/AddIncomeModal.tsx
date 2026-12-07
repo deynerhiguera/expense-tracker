@@ -3,6 +3,7 @@ import { X } from 'lucide-react';
 import { Button, Input } from '../ui';
 import { useIncomeStore } from '../../stores/incomeStore';
 import { formatAmountInput, parseAmountInput } from '../../utils/format';
+import { todayKey } from '../../utils/dates';
 
 interface AddIncomeModalProps {
   isOpen: boolean;
@@ -14,7 +15,7 @@ export const AddIncomeModal: React.FC<AddIncomeModalProps> = ({ isOpen, onClose 
   const [formData, setFormData] = useState({
     source: '',
     amount: '',
-    date: new Date().toISOString().split('T')[0],
+    date: todayKey(),
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -46,7 +47,7 @@ export const AddIncomeModal: React.FC<AddIncomeModalProps> = ({ isOpen, onClose 
       setFormData({
         source: '',
         amount: '',
-        date: new Date().toISOString().split('T')[0],
+        date: todayKey(),
       });
       onClose();
     } catch (err) {

@@ -45,6 +45,19 @@ import {
   type DateRangeValue,
 } from '../../../utils/dateRange';
 import { useAnalyticsSync } from '../../../hooks/useAnalyticsSync';
+import {
+  APP_TIME_ZONE,
+  dayInMonth,
+  daysBetween,
+  endOfLocalDay,
+  firstDayOfMonth,
+  isMonthKey,
+  lastDayOfMonth,
+  localDateKey,
+  localMonthKey,
+  localNoon,
+  todayKey,
+} from '../../../utils/dates';
 
 // ─────────────────────────────────────────────────────────────────────────
 // View types
@@ -79,37 +92,30 @@ const accentColor = (name: string) => {
   return palette[hash];
 };
 
-// Parse "YYYY-MM" or "YYYY-MM-DD" as a LOCAL date. `new Date(str)` treats
-// these as UTC midnight, which in negative-offset timezones (e.g. Colombia,
-// UTC-5) rolls the date back a day — shifting every month label one month
-// earlier. Building the Date from parts keeps it anchored to local time.
-const parseLocalDate = (s: string): Date => {
-  const m = /^(\d{4})-(\d{2})(?:-(\d{2}))?/.exec(s);
-  if (m) return new Date(Number(m[1]), Number(m[2]) - 1, m[3] ? Number(m[3]) : 1);
-  return new Date(s);
+// "YYYY-MM", "YYYY-MM-DD" or an ISO timestamp → its Bogotá calendar day,
+// as noon that day so formatting never rolls it into a neighbouring day.
+const toLocalDay = (s: string): Date | null => {
+  try {
+    return localNoon(isMonthKey(s) ? firstDayOfMonth(s) : localDateKey(s));
+  } catch {
+    return null;
+  }
 };
 
 const formatMonth = (m: string): string => {
-  if (!m) return '';
-  const d = parseLocalDate(m);
-  if (isNaN(d.getTime())) return m;
-  return d.toLocaleDateString('en-US', { month: 'short', year: '2-digit' });
+  const d = m ? toLocalDay(m) : null;
+  if (!d) return m;
+  return d.toLocaleDateString('en-US', { timeZone: APP_TIME_ZONE, month: 'short', year: '2-digit' });
 };
 
 const formatDateShort = (dateStr: string): string => {
-  if (!dateStr) return '';
-  const d = parseLocalDate(dateStr);
-  if (isNaN(d.getTime())) return dateStr;
-  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  const d = dateStr ? toLocalDay(dateStr) : null;
+  if (!d) return dateStr;
+  return d.toLocaleDateString('en-US', { timeZone: APP_TIME_ZONE, month: 'short', day: 'numeric' });
 };
 
-const daysUntil = (dateStr: string): number => {
-  const now = new Date();
-  now.setHours(0, 0, 0, 0);
-  const t = parseLocalDate(dateStr);
-  t.setHours(0, 0, 0, 0);
-  return Math.round((t.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
-};
+const daysUntil = (dateStr: string): number =>
+  daysBetween(todayKey(), localDateKey(dateStr));
 
 // ─────────────────────────────────────────────────────────────────────────
 // View metadata
@@ -155,9 +161,7 @@ export const Dashboard: React.FC = () => {
   // Analytics sync — runs on mount + when expenses, incomes, or range change
   useAnalyticsSync(range);
 
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const todayMs = today.getTime();
+  const endOfToday = endOfLocalDay(todayKey()).getTime();
 
   const inRange = useMemo(() => {
     return expenses.filter((e) => rangeContains(range, e.date));
@@ -166,27 +170,23 @@ export const Dashboard: React.FC = () => {
   // Recent = already happened (up to the end of today), newest first.
   // Future-dated bills live in the pending queue instead.
   const sortedRecent = useMemo(() => {
-    const endOfToday = todayMs + 24 * 60 * 60 * 1000 - 1;
     return inRange
       .filter((e) => new Date(e.date).getTime() <= endOfToday)
       .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
       .slice(0, 8);
-  }, [inRange, todayMs]);
+  }, [inRange, endOfToday]);
 
   // Loan installments due in the selected range that are still unpaid
   // (paid ones are already recorded as expenses). All-time → up to this month.
   const installmentsDue = useMemo(() => {
-    const now = new Date();
-    const endOfThisMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
+    const endOfThisMonth = endOfLocalDay(lastDayOfMonth(localMonthKey(new Date())));
     return loans.reduce((sum, loan) => {
       return (
         sum +
         loan.installments
           .filter((i) => {
             if (i.paid) return false;
-            const [y, m] = i.period.split('-').map(Number);
-            const lastDay = new Date(y, m, 0).getDate();
-            const due = new Date(y, m - 1, Math.min(loan.paymentDay, lastDay));
+            const due = localNoon(dayInMonth(i.period, loan.paymentDay));
             return range ? rangeContains(range, due) : due <= endOfThisMonth;
           })
           .reduce((s, i) => s + i.amount, 0)

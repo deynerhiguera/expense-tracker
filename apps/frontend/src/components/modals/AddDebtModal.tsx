@@ -3,16 +3,15 @@ import { X } from 'lucide-react';
 import { Button, Input } from '../ui';
 import { useDebtsStore } from '../../stores/debtsStore';
 import { formatAmountInput, formatCurrency, parseAmountInput } from '../../utils/format';
+import { localMonthKey, todayKey } from '../../utils/dates';
 
 interface AddDebtModalProps {
   isOpen: boolean;
   onClose: () => void;
 }
 
-const thisMonth = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-};
+const thisMonth = () => localMonthKey(new Date());
+const todayDayOfMonth = () => String(Number(todayKey().slice(8)));
 
 export const AddDebtModal: React.FC<AddDebtModalProps> = ({ isOpen, onClose }) => {
   const { addDebt } = useDebtsStore();
@@ -21,7 +20,7 @@ export const AddDebtModal: React.FC<AddDebtModalProps> = ({ isOpen, onClose }) =
     monthlyAmount: '',
     totalMonths: '',
     startMonth: thisMonth(),
-    paymentDay: String(new Date().getDate()),
+    paymentDay: todayDayOfMonth(),
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -67,7 +66,7 @@ export const AddDebtModal: React.FC<AddDebtModalProps> = ({ isOpen, onClose }) =
         monthlyAmount: '',
         totalMonths: '',
         startMonth: thisMonth(),
-        paymentDay: String(new Date().getDate()),
+        paymentDay: todayDayOfMonth(),
       });
       onClose();
     } catch (err) {

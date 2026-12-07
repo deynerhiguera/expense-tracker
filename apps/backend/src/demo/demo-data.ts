@@ -1,4 +1,5 @@
 import type { DemoConfig, DemoDebtConfig } from './demo-config';
+import { localNoon } from '../common/dates';
 
 // Fake financial data for demo mode. Everything is generated relative to
 // "today" so the demo always shows the last 6 months, and amounts use a
@@ -58,10 +59,10 @@ const addMonths = (period: string, i: number): string => {
 const lastDayOf = (year: number, month0: number) =>
   new Date(year, month0 + 1, 0).getDate();
 
-// Noon in Bogotá (UTC-5), so the date never shifts when the UI formats it.
+// Noon in Bogotá, so the date never shifts when the UI formats it.
 const bogotaNoon = (year: number, month0: number, day: number): Date =>
-  new Date(
-    Date.UTC(year, month0, Math.min(day, lastDayOf(year, month0)), 17, 0, 0),
+  localNoon(
+    `${year}-${pad(month0 + 1)}-${pad(Math.min(day, lastDayOf(year, month0)))}`,
   );
 
 // Same rule the debts page uses to decide whether an installment is overdue.

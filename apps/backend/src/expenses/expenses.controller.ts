@@ -13,6 +13,7 @@ import { CreateExpenseDto } from './dto/create-expense.dto';
 import { UpdateExpenseDto } from './dto/update-expense.dto';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { AuthenticatedUser } from '../auth/decorators/current-user.decorator';
+import { monthFromQuery } from '../common/date-params';
 
 @Controller('expenses')
 export class ExpensesController {
@@ -31,7 +32,7 @@ export class ExpensesController {
     @CurrentUser() user: AuthenticatedUser,
     @Query('date') date: string,
   ) {
-    return this.expensesService.getMonthlyTotal(user.id, new Date(date));
+    return this.expensesService.getMonthlyTotal(user.id, monthFromQuery(date));
   }
 
   @Get('monthly/category')
@@ -39,7 +40,7 @@ export class ExpensesController {
     @CurrentUser() user: AuthenticatedUser,
     @Query('date') date: string,
   ) {
-    return this.expensesService.getByCategory(user.id, new Date(date));
+    return this.expensesService.getByCategory(user.id, monthFromQuery(date));
   }
 
   @Get()
@@ -48,10 +49,7 @@ export class ExpensesController {
   }
 
   @Get(':id')
-  findOne(
-    @CurrentUser() user: AuthenticatedUser,
-    @Param('id') id: string,
-  ) {
+  findOne(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
     return this.expensesService.findOne(id, user.id);
   }
 
@@ -65,10 +63,7 @@ export class ExpensesController {
   }
 
   @Delete(':id')
-  remove(
-    @CurrentUser() user: AuthenticatedUser,
-    @Param('id') id: string,
-  ) {
+  remove(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
     return this.expensesService.remove(id, user.id);
   }
 }

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { CheckCircle2, Flame } from 'lucide-react';
 import { IS_DEMO } from '../../../config/app';
+import { addDays, todayKey } from '../../../utils/dates';
 
 // "H" of the CASH method: check your numbers one minute a day. Opening the
 // dashboard counts as a check-in; the streak lives in this browser only.
@@ -8,8 +9,6 @@ import { IS_DEMO } from '../../../config/app';
 const KEY = 'expensive-tracker:checkin';
 const DEMO_START_STREAK = 12;
 
-const dayKey = (d: Date) =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 const readCheckIn = (): { last: string; streak: number } | null => {
   try {
@@ -20,19 +19,18 @@ const readCheckIn = (): { last: string; streak: number } | null => {
 };
 
 const checkIn = (): number => {
-  const today = new Date();
-  const yesterday = new Date(today);
-  yesterday.setDate(today.getDate() - 1);
+  const today = todayKey();
+  const yesterday = addDays(today, -1);
 
   const prev = readCheckIn();
 
   let streak: number;
   if (!prev) streak = IS_DEMO ? DEMO_START_STREAK : 1;
-  else if (prev.last === dayKey(today)) streak = prev.streak;
-  else if (prev.last === dayKey(yesterday)) streak = prev.streak + 1;
+  else if (prev.last === today) streak = prev.streak;
+  else if (prev.last === yesterday) streak = prev.streak + 1;
   else streak = 1;
 
-  localStorage.setItem(KEY, JSON.stringify({ last: dayKey(today), streak }));
+  localStorage.setItem(KEY, JSON.stringify({ last: today, streak }));
   return streak;
 };
 

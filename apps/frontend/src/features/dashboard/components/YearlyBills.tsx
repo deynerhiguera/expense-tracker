@@ -3,16 +3,12 @@ import { CalendarClock } from 'lucide-react';
 import { Card } from '../../../components/ui';
 import type { Expense } from '../../../types';
 import { formatCurrency, formatDate } from '../../../utils/format';
+import { localMonthKey, monthsBetween } from '../../../utils/dates';
 
 // Months left to save, counting the current month and the due month
 // (Nov → Dec = 2). Overdue or due this month → 1.
 const monthsToSave = (due: Date, now: Date): number =>
-  Math.max(
-    1,
-    (due.getFullYear() - now.getFullYear()) * 12 +
-      (due.getMonth() - now.getMonth()) +
-      1,
-  );
+  Math.max(1, monthsBetween(localMonthKey(now), localMonthKey(due)) + 1);
 
 // "A" of the CASH method: annual bills, paid monthly.
 export const YearlyBills: React.FC<{ expenses: Expense[]; className?: string }> = ({

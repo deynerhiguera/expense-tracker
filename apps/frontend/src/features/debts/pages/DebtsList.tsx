@@ -5,26 +5,27 @@ import { AddDebtModal } from '../../../components/modals/AddDebtModal';
 import { useDebtsStore } from '../../../stores/debtsStore';
 import type { Debt, Installment } from '../../../services/debtsService';
 import { formatCompact, formatCurrency } from '../../../utils/format';
+import {
+  APP_TIME_ZONE,
+  dayInMonth,
+  firstDayOfMonth,
+  localMonthKey,
+  localNoon,
+  startOfLocalDay,
+  todayKey,
+} from '../../../utils/dates';
 
 // ── Date helpers ──
-const startOfToday = (): Date => {
-  const d = new Date();
-  d.setHours(0, 0, 0, 0);
-  return d;
-};
+const startOfToday = (): Date => startOfLocalDay(todayKey());
 
 // Due date of an installment: its month + the debt's payment day, clamped to
 // the last day of the month (e.g. day 31 in a 30-day month).
-const dueDate = (period: string, paymentDay: number): Date => {
-  const [y, m] = period.split('-').map(Number);
-  const lastDay = new Date(y, m, 0).getDate();
-  return new Date(y, m - 1, Math.min(paymentDay, lastDay));
-};
+const dueDate = (period: string, paymentDay: number): Date =>
+  startOfLocalDay(dayInMonth(period, paymentDay));
 
 const monthLabel = (period: string): string => {
-  const [y, m] = period.split('-').map(Number);
-  return new Date(y, m - 1, 1)
-    .toLocaleDateString('es-CO', { month: 'short', year: '2-digit' })
+  return localNoon(firstDayOfMonth(period))
+    .toLocaleDateString('es-CO', { timeZone: APP_TIME_ZONE, month: 'short', year: '2-digit' })
     .replace('.', '');
 };
 
@@ -290,13 +291,12 @@ const DebtCard: React.FC<{
                   ? 'bg-rose-50 border-rose-300 text-rose-600 hover:bg-rose-100'
                   : 'bg-white border-zinc-200 text-zinc-500 hover:border-zinc-300';
               const isThisMonth =
-                inst.period ===
-                `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
+                inst.period === localMonthKey(today);
               return (
                 <button
                   key={inst.period}
                   onClick={() => onToggle(inst.period)}
-                  title={`Installment ${i + 1} · due ${due.toLocaleDateString('es-CO')} · ${formatCurrency(inst.amount)}`}
+                  title={`Installment ${i + 1} · due ${due.toLocaleDateString('es-CO', { timeZone: APP_TIME_ZONE })} · ${formatCurrency(inst.amount)}`}
                   className={`mono rounded border px-1.5 py-1.5 flex flex-col items-center gap-0.5 transition-colors ${cls} ${
                     isThisMonth ? 'ring-1 ring-[color:var(--accent)]' : ''
                   }`}

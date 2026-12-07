@@ -1,5 +1,12 @@
-import { IsString, IsNumber, IsDate, IsOptional, IsBoolean } from 'class-validator';
-import { Type } from 'class-transformer';
+import {
+  IsString,
+  IsNumber,
+  IsDate,
+  IsOptional,
+  IsBoolean,
+} from 'class-validator';
+import { Transform } from 'class-transformer';
+import { parseDateInput } from '../../common/dates';
 
 export class CreateExpenseDto {
   @IsString()
@@ -11,7 +18,8 @@ export class CreateExpenseDto {
   @IsString()
   category: string;
 
-  @Type(() => Date)
+  // "YYYY-MM-DD" is a Bogotá calendar day, stored at noon local time.
+  @Transform(({ value }) => parseDateInput(value))
   @IsDate()
   date: Date;
 

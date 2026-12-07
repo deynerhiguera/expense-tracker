@@ -1,5 +1,6 @@
 import { IsString, IsNumber, IsDate } from 'class-validator';
-import { Type } from 'class-transformer';
+import { Transform } from 'class-transformer';
+import { parseDateInput } from '../../common/dates';
 
 export class CreateIncomeDto {
   @IsString()
@@ -8,7 +9,8 @@ export class CreateIncomeDto {
   @IsNumber()
   amount: number;
 
-  @Type(() => Date)
+  // "YYYY-MM-DD" is a Bogotá calendar day, stored at noon local time.
+  @Transform(({ value }) => parseDateInput(value))
   @IsDate()
   date: Date;
 }

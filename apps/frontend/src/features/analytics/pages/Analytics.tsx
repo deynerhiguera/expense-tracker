@@ -28,6 +28,7 @@ import {
   type DateRangePreset,
 } from '../../../utils/dateRange';
 import { useAnalyticsSync } from '../../../hooks/useAnalyticsSync';
+import { localMonthKey, monthsBetween } from '../../../utils/dates';
 
 const TREND_PRESETS: DateRangePreset[] = [
   'last-3-months',
@@ -60,10 +61,8 @@ const trendMonths = (preset: DateRangePreset): number => {
       return 6;
     case 'last-12-months':
       return 12;
-    case 'year-to-date': {
-      const d = new Date();
-      return d.getMonth() + 1;
-    }
+    case 'year-to-date':
+      return Number(localMonthKey(new Date()).slice(5));
     case 'all-time':
       return 24;
     default:
@@ -100,9 +99,7 @@ export const Analytics: React.FC = () => {
   const totalExpenses =
     summary?.expenses ?? monthlyTrend.reduce((s, m) => s + m.expenses, 0);
   const monthsInRange = range
-    ? (range.to.getFullYear() - range.from.getFullYear()) * 12 +
-      (range.to.getMonth() - range.from.getMonth()) +
-      1
+    ? monthsBetween(localMonthKey(range.from), localMonthKey(range.to)) + 1
     : Math.max(1, monthlyTrend.length);
   const savings = totalIncome - totalExpenses;
   const savingsRate =

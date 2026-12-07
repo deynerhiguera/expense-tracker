@@ -4,6 +4,7 @@ import { Model } from 'mongoose';
 import { Income } from './schemas/income.schema';
 import { CreateIncomeDto } from './dto/create-income.dto';
 import { UpdateIncomeDto } from './dto/update-income.dto';
+import { LocalRange } from '../common/dates';
 
 @Injectable()
 export class IncomeService {
@@ -37,15 +38,12 @@ export class IncomeService {
     return this.incomeModel.findOneAndDelete({ _id: id, userId });
   }
 
-  async getMonthlyTotal(userId: string, date: Date) {
-    const startOfMonth = new Date(date.getFullYear(), date.getMonth(), 1);
-    const endOfMonth = new Date(date.getFullYear(), date.getMonth() + 1, 1);
-
+  async getMonthlyTotal(userId: string, { start, end }: LocalRange) {
     return this.incomeModel.aggregate([
       {
         $match: {
           userId,
-          date: { $gte: startOfMonth, $lt: endOfMonth },
+          date: { $gte: start, $lte: end },
         },
       },
       { $group: { _id: null, total: { $sum: '$amount' } } },

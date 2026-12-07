@@ -1,3 +1,16 @@
+import {
+  APP_TIME_ZONE,
+  addDays,
+  addMonths,
+  endOfLocalDay,
+  firstDayOfMonth,
+  isDayKey,
+  isoWeekday,
+  lastDayOfMonth,
+  startOfLocalDay,
+  todayKey,
+} from './dates';
+
 export type DateRangePreset =
   | 'this-week'
   | 'last-week'
@@ -33,83 +46,48 @@ export const PRESETS: { id: DateRangePreset; label: string }[] = [
   { id: 'custom', label: 'Custom' },
 ];
 
-const startOfDay = (d: Date) => {
-  const x = new Date(d);
-  x.setHours(0, 0, 0, 0);
-  return x;
-};
+// A range covers whole Bogotá calendar days: 00:00 on the first day through
+// 23:59:59.999 on the last, whatever time zone the machine is in.
+const days = (fromKey: string, toKey: string): DateRange => ({
+  from: startOfLocalDay(fromKey),
+  to: endOfLocalDay(toKey),
+});
 
-const endOfDay = (d: Date) => {
-  const x = new Date(d);
-  x.setHours(23, 59, 59, 999);
-  return x;
-};
-
-const startOfWeek = (d: Date) => {
-  const x = startOfDay(d);
-  const day = x.getDay();
-  const diff = day === 0 ? -6 : 1 - day;
-  x.setDate(x.getDate() + diff);
-  return x;
-};
-
-const startOfMonth = (d: Date) => {
-  const x = startOfDay(d);
-  x.setDate(1);
-  return x;
-};
-
-const endOfMonth = (d: Date) => {
-  const x = startOfMonth(d);
-  x.setMonth(x.getMonth() + 1);
-  x.setDate(0);
-  x.setHours(23, 59, 59, 999);
-  return x;
-};
+const monthsBack = (month: string, n: number) => firstDayOfMonth(addMonths(month, -n));
 
 export function presetToRange(preset: DateRangePreset, custom?: { from: string; to: string }, ref = new Date()): DateRange | null {
-  const today = startOfDay(ref);
+  const today = todayKey(ref);
+  const month = today.slice(0, 7);
+  const monday = addDays(today, 1 - isoWeekday(today));
 
   switch (preset) {
     case 'this-week':
-      return { from: startOfWeek(today), to: endOfDay(ref) };
-    case 'last-week': {
-      const lw = new Date(today);
-      lw.setDate(lw.getDate() - 7);
-      const start = startOfWeek(lw);
-      const end = new Date(start);
-      end.setDate(end.getDate() + 6);
-      end.setHours(23, 59, 59, 999);
-      return { from: start, to: end };
-    }
+      return days(monday, today);
+    case 'last-week':
+      return days(addDays(monday, -7), addDays(monday, -1));
     case 'this-month':
-      return { from: startOfMonth(today), to: endOfMonth(ref) };
+      return days(firstDayOfMonth(month), lastDayOfMonth(month));
     case 'last-month': {
-      const lm = new Date(today.getFullYear(), today.getMonth() - 1, 1);
-      return { from: startOfMonth(lm), to: endOfMonth(lm) };
+      const last = addMonths(month, -1);
+      return days(firstDayOfMonth(last), lastDayOfMonth(last));
     }
-    case 'last-3-months': {
-      const from = new Date(today.getFullYear(), today.getMonth() - 2, 1);
-      return { from: startOfMonth(from), to: endOfMonth(ref) };
-    }
-    case 'last-6-months': {
-      const from = new Date(today.getFullYear(), today.getMonth() - 5, 1);
-      return { from: startOfMonth(from), to: endOfMonth(ref) };
-    }
-    case 'last-12-months': {
-      const from = new Date(today.getFullYear(), today.getMonth() - 11, 1);
-      return { from: startOfMonth(from), to: endOfMonth(ref) };
-    }
+    case 'last-3-months':
+      return days(monthsBack(month, 2), lastDayOfMonth(month));
+    case 'last-6-months':
+      return days(monthsBack(month, 5), lastDayOfMonth(month));
+    case 'last-12-months':
+      return days(monthsBack(month, 11), lastDayOfMonth(month));
     case 'year-to-date':
-      return { from: new Date(today.getFullYear(), 0, 1), to: endOfMonth(ref) };
+      return days(`${month.slice(0, 4)}-01-01`, lastDayOfMonth(month));
     case 'all-time':
       return null;
     case 'custom': {
-      if (!custom?.from || !custom?.to) return null;
-      const f = new Date(custom.from + 'T00:00:00');
-      const t = new Date(custom.to + 'T23:59:59');
-      if (isNaN(f.getTime()) || isNaN(t.getTime())) return null;
-      return { from: f, to: t };
+      if (!isDayKey(custom?.from) || !isDayKey(custom?.to)) return null;
+      try {
+        return days(custom.from, custom.to);
+      } catch {
+        return null; // impossible day (e.g. Feb 30)
+      }
     }
   }
 }
@@ -124,6 +102,6 @@ export function rangeContains(range: DateRange | null, date: Date | string): boo
 export function describeRange(range: DateRange | null, preset: DateRangePreset): string {
   if (!range) return preset === 'all-time' ? 'All time' : 'Select a range';
   const fmt = (d: Date) =>
-    d.toLocaleDateString('en-US', { timeZone: 'America/Bogota', month: 'short', day: 'numeric' });
+    d.toLocaleDateString('en-US', { timeZone: APP_TIME_ZONE, month: 'short', day: 'numeric' });
   return `${fmt(range.from)} → ${fmt(range.to)}`;
 }

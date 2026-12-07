@@ -13,6 +13,7 @@ import { CreateIncomeDto } from './dto/create-income.dto';
 import { UpdateIncomeDto } from './dto/update-income.dto';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { AuthenticatedUser } from '../auth/decorators/current-user.decorator';
+import { monthFromQuery } from '../common/date-params';
 
 @Controller('income')
 export class IncomeController {
@@ -32,10 +33,7 @@ export class IncomeController {
   }
 
   @Get(':id')
-  findOne(
-    @CurrentUser() user: AuthenticatedUser,
-    @Param('id') id: string,
-  ) {
+  findOne(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
     return this.incomeService.findOne(id, user.id);
   }
 
@@ -49,10 +47,7 @@ export class IncomeController {
   }
 
   @Delete(':id')
-  remove(
-    @CurrentUser() user: AuthenticatedUser,
-    @Param('id') id: string,
-  ) {
+  remove(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
     return this.incomeService.remove(id, user.id);
   }
 
@@ -61,6 +56,6 @@ export class IncomeController {
     @CurrentUser() user: AuthenticatedUser,
     @Query('date') date: string,
   ) {
-    return this.incomeService.getMonthlyTotal(user.id, new Date(date));
+    return this.incomeService.getMonthlyTotal(user.id, monthFromQuery(date));
   }
 }

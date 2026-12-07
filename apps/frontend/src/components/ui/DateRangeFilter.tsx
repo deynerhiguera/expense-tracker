@@ -8,6 +8,7 @@ import {
   type DateRangeValue,
   type DateRange,
 } from '../../utils/dateRange';
+import { addDays, todayKey } from '../../utils/dates';
 
 interface DateRangeFilterProps {
   value: DateRangeValue;
@@ -17,12 +18,8 @@ interface DateRangeFilterProps {
   className?: string;
 }
 
-const todayStr = () => new Date().toISOString().split('T')[0];
-const yearAgoStr = () => {
-  const d = new Date();
-  d.setFullYear(d.getFullYear() - 1);
-  return d.toISOString().split('T')[0];
-};
+const todayStr = () => todayKey();
+const yearAgoStr = () => addDays(todayKey(), -365);
 
 export const DateRangeFilter: React.FC<DateRangeFilterProps> = ({
   value,

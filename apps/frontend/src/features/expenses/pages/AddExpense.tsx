@@ -4,6 +4,7 @@ import { Check } from 'lucide-react';
 import { Card, Button, Input, CategorySelect } from '../../../components/ui';
 import { useExpenseStore } from '../../../stores/expenseStore';
 import { formatAmountInput, parseAmountInput } from '../../../utils/format';
+import { todayKey } from '../../../utils/dates';
 
 const StatusToggle: React.FC<{ value: boolean; onChange: (v: boolean) => void }> = ({
   value,
@@ -44,7 +45,7 @@ export const AddExpense: React.FC = () => {
     description: '',
     amount: '',
     category: '',
-    date: new Date().toISOString().split('T')[0],
+    date: todayKey(),
     paid: false,
   });
   const [loading, setLoading] = useState(false);
@@ -80,7 +81,7 @@ export const AddExpense: React.FC = () => {
         description: '',
         amount: '',
         category: '',
-        date: new Date().toISOString().split('T')[0],
+        date: todayKey(),
         paid: false,
       });
       navigate('/');

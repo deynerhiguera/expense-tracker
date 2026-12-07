@@ -12,6 +12,8 @@ import {
   GitBranch,
 } from 'lucide-react';
 import { useAuthStore } from '../../stores/authStore';
+import { usePreferencesStore } from '../../stores/preferencesStore';
+import { PROFILE } from '../../config/app';
 
 interface SidebarProps {
   isOpen?: boolean;
@@ -33,7 +35,11 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen = true, onClose }) => {
   const user = useAuthStore((s) => s.user);
   const logout = useAuthStore((s) => s.logout);
 
-  const shortName = user?.email?.split('@')[0] ?? '—';
+  const displayName = usePreferencesStore((s) => s.displayName);
+  const shortName =
+    displayName && displayName !== 'test-user'
+      ? displayName
+      : user?.email?.split('@')[0] ?? '—';
 
   const handleLogout = () => {
     logout();
@@ -133,11 +139,13 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen = true, onClose }) => {
 
       <div className="border-t border-zinc-200 p-3">
         <a
-          href="#"
+          href={`https://${PROFILE.github}`}
+          target="_blank"
+          rel="noreferrer"
           className="mono text-[11px] text-zinc-500 hover:text-zinc-900 flex items-center gap-1.5 px-2 py-1"
         >
           <GitBranch size={11} />
-          <span>github.com/you</span>
+          <span>{PROFILE.github}</span>
         </a>
         <button
           onClick={handleLogout}

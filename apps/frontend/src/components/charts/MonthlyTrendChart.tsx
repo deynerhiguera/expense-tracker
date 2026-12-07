@@ -1,7 +1,5 @@
 import React from 'react';
 import {
-  LineChart,
-  Line,
   XAxis,
   YAxis,
   Tooltip,
@@ -10,6 +8,7 @@ import {
   Area,
   AreaChart,
 } from 'recharts';
+import { formatCompact, formatCurrency } from '../../utils/format';
 
 interface TrendPoint {
   month: string;
@@ -35,7 +34,7 @@ const CustomTooltip = ({ active, payload, label }: any) => {
           />
           <span className="text-zinc-600">{p.dataKey}:</span>
           <span className="font-semibold text-zinc-900">
-            ${p.value.toLocaleString('es-CO')}
+            {formatCurrency(p.value)}
           </span>
         </div>
       ))}
@@ -81,7 +80,7 @@ export const MonthlyTrendChart: React.FC<MonthlyTrendChartProps> = ({
           tick={{ fontSize: 10, fontFamily: 'JetBrains Mono', fill: '#71717a' }}
           tickLine={false}
           axisLine={false}
-          tickFormatter={(v) => `$${(v / 1000).toFixed(0)}k`}
+          tickFormatter={(v) => `$${formatCompact(v)}`}
         />
         <Tooltip content={<CustomTooltip />} />
         <Area

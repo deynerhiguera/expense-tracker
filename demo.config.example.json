@@ -1,0 +1,57 @@
+{
+  "profile": {
+    "displayName": "Your Name",
+    "email": "you@example.com",
+    "github": "github.com/your-user"
+  },
+  "login": {
+    "password": "demo1234"
+  },
+  "currency": {
+    "copPerUsd": 3647
+  },
+  "ports": {
+    "frontend": 61938,
+    "backend": 47822
+  },
+  "salary": {
+    "source": "Salary",
+    "monthlyAmount": 4500000,
+    "payDay": 1
+  },
+  "debts": [
+    {
+      "name": "Laptop loan",
+      "monthlyAmount": 120000,
+      "totalMonths": 12,
+      "paymentDay": 10,
+      "status": "up-to-date",
+      "paidMonths": 5
+    },
+    {
+      "name": "Cooperative loan",
+      "monthlyAmount": 95000,
+      "totalMonths": 24,
+      "paymentDay": 15,
+      "status": "behind",
+      "paidMonths": 8,
+      "behindBy": 3
+    },
+    {
+      "name": "Family loan",
+      "monthlyAmount": 150000,
+      "totalMonths": 8,
+      "paymentDay": 5,
+      "status": "almost-paid-off",
+      "remaining": 2
+    },
+    {
+      "name": "Bank loan",
+      "monthlyAmount": 110000,
+      "totalMonths": 36,
+      "paymentDay": 20,
+      "status": "up-to-date",
+      "paidMonths": 14
+    }
+  ]
+}

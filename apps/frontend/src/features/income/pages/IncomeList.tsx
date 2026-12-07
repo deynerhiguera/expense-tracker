@@ -157,7 +157,7 @@ export const IncomeList: React.FC = () => {
             columns={[
               { width: '110px', align: 'left' },
               { width: 'auto', align: 'left' },
-              { width: '170px', align: 'right' },
+              { width: '260px', align: 'right' },
               { width: '100px', align: 'right' },
             ]}
           >

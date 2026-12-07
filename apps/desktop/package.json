@@ -1,0 +1,22 @@
+{
+  "name": "desktop",
+  "productName": "Expense Tracker",
+  "version": "1.0.0",
+  "description": "Personal expense tracker, packaged as a native macOS app.",
+  "author": "Deyner Higuera",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "src/main.js",
+  "scripts": {
+    "dev": "electron .",
+    "package:mac": "npm run build:deps && electron-builder --mac --arm64 --dir",
+    "build:deps": "node scripts/prepare-resources.js",
+    "install:mac": "bash scripts/install-mac.sh",
+    "icon": "bash scripts/render-icon.sh"
+  },
+  "devDependencies": {
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2"
+  }
+}

@@ -17,6 +17,8 @@ import { JwtAuthGuard } from './auth/jwt-auth.guard';
     ConfigModule.forRoot({
       isGlobal: true,
       envFilePath: '.env',
+      // Demo mode must never pick up the real .env (DB URI, admin user).
+      ignoreEnvFile: process.env.DEMO_MODE === 'true',
     }),
     MongooseModule.forRoot(
       process.env.MONGODB_URI || 'mongodb://localhost:27017/expensive-tracker',

@@ -1,6 +1,8 @@
 /* eslint-disable no-console */
 import 'dotenv/config';
 import mongoose from 'mongoose';
+// Day keys are Bogotá calendar days, stored at noon local time.
+import { localNoon } from '../apps/backend/src/common/dates.ts';
 
 const MONGODB_URI = process.env.MONGODB_URI;
 if (!MONGODB_URI) {
@@ -106,7 +108,7 @@ async function main() {
   console.log(`// inserting ${expenses.length} expenses...`);
   const expenseDocs = expenses.map((e) => ({
     ...e,
-    date: new Date(e.date),
+    date: localNoon(e.date),
     userId: 'test-user',
     createdAt: new Date(),
     updatedAt: new Date(),
@@ -117,7 +119,7 @@ async function main() {
   console.log(`// inserting ${income.length} income entries...`);
   const incomeDocs = income.map((i) => ({
     ...i,
-    date: new Date(i.date),
+    date: localNoon(i.date),
     userId: 'test-user',
     createdAt: new Date(),
     updatedAt: new Date(),

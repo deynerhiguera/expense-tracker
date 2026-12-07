@@ -10,6 +10,7 @@ import {
 import { DebtsService } from './debts.service';
 import { CreateDebtDto } from './dto/create-debt.dto';
 import { UpdateDebtDto } from './dto/update-debt.dto';
+import { SetInstallmentPaidDto } from './dto/set-installment-paid.dto';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { AuthenticatedUser } from '../auth/decorators/current-user.decorator';
 
@@ -37,6 +38,16 @@ export class DebtsController {
     @Body() updateDebtDto: UpdateDebtDto,
   ) {
     return this.debtsService.update(id, user.id, updateDebtDto);
+  }
+
+  @Patch(':id/installments/:period')
+  setInstallmentPaid(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Param('period') period: string,
+    @Body() dto: SetInstallmentPaidDto,
+  ) {
+    return this.debtsService.setInstallmentPaid(id, user.id, period, dto);
   }
 
   @Delete(':id')

@@ -170,6 +170,34 @@ export const firstDayOfMonth = (monthKey: string): string => {
 export const lastDayOfMonth = (monthKey: string): string =>
   addDays(firstDayOfMonth(addMonths(monthKey, 1)), -1);
 
+/** Whole calendar days from `fromKey` to `toKey` (negative if earlier). */
+export function daysBetween(fromKey: string, toKey: string): number {
+  const [y1, m1, d1] = splitDayKey(fromKey);
+  const [y2, m2, d2] = splitDayKey(toKey);
+  return Math.round(
+    (Date.UTC(y2, m2 - 1, d2) - Date.UTC(y1, m1 - 1, d1)) / MS_PER_DAY,
+  );
+}
+
+/** Calendar months from `fromMonth` to `toMonth` ("YYYY-MM"). */
+export function monthsBetween(fromMonth: string, toMonth: string): number {
+  const [y1, m1] = splitMonthKey(fromMonth);
+  const [y2, m2] = splitMonthKey(toMonth);
+  return (y2 - y1) * 12 + (m2 - m1);
+}
+
+/** Day `day` of `monthKey`, clamped to the month's last day (31 → Feb 28). */
+export function dayInMonth(monthKey: string, day: number): string {
+  const last = Number(lastDayOfMonth(monthKey).slice(8));
+  return `${monthKey}-${pad(Math.min(Math.max(1, day), last))}`;
+}
+
+/** ISO weekday of a calendar day: Monday = 1 … Sunday = 7. */
+export function isoWeekday(dayKey: string): number {
+  const [y, m, d] = splitDayKey(dayKey);
+  return new Date(Date.UTC(y, m - 1, d)).getUTCDay() || 7;
+}
+
 // ---------- ranges ----------
 
 export interface LocalRange {

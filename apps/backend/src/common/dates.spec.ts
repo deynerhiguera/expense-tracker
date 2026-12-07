@@ -1,5 +1,9 @@
 import {
   addDays,
+  dayInMonth,
+  daysBetween,
+  isoWeekday,
+  monthsBetween,
   addMonths,
   endOfLocalDay,
   lastDayOfMonth,
@@ -64,6 +68,19 @@ describe('dates (America/Bogota)', () => {
       expect(addMonths('2026-11', 3)).toBe('2027-02');
       expect(addMonths('2026-01', -1)).toBe('2025-12');
       expect(lastDayOfMonth('2028-02')).toBe('2028-02-29');
+    });
+
+    it('counts days and months between calendar dates', () => {
+      expect(daysBetween('2026-12-31', '2027-01-01')).toBe(1);
+      expect(daysBetween('2026-12-06', '2026-11-30')).toBe(-6);
+      expect(monthsBetween('2026-11', '2027-02')).toBe(3);
+    });
+
+    it('clamps a payment day to the month and finds weekdays', () => {
+      expect(dayInMonth('2026-02', 31)).toBe('2026-02-28');
+      expect(dayInMonth('2026-12', 4)).toBe('2026-12-04');
+      expect(isoWeekday('2026-12-06')).toBe(7); // Sunday
+      expect(isoWeekday('2026-12-07')).toBe(1); // Monday
     });
   });
 

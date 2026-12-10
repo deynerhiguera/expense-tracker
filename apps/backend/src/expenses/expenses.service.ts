@@ -33,6 +33,20 @@ export class ExpensesService {
   // Paying (or un-paying) an installment's expense here pays (or un-pays)
   // the installment on the debts page too.
   async update(id: string, userId: string, updateExpenseDto: UpdateExpenseDto) {
+    if (updateExpenseDto.paid !== undefined) {
+      const current = await this.expenseModel.findOne({ _id: id, userId });
+      if (current?.debtId) {
+        const debt = await this.debtModel.findOne({
+          _id: current.debtId,
+          userId,
+        });
+        if (debt?.archivedAt) {
+          throw new ConflictException(
+            'This installment belongs to an archived debt. Restore the debt to change it.',
+          );
+        }
+      }
+    }
     const expense = await this.expenseModel.findOneAndUpdate(
       { _id: id, userId },
       updateExpenseDto,

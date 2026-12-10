@@ -218,6 +218,18 @@ describe('Installment expense backfill (migration)', () => {
     expect(result.index).toBe('skipped (duplicates)');
   });
 
+  it('skips archived debts', async () => {
+    await db
+      .collection('debts')
+      .updateOne({ _id: carId }, { $set: { archivedAt: new Date() } });
+    const plan = await planInstallmentExpenses(db, installmentDueDate);
+    expect(plan.create.map((c) => c.debtName)).toEqual([
+      "Mom's cooperative",
+      "Mom's cooperative",
+    ]);
+    expect(plan.issues).toHaveLength(0);
+  });
+
   describe("payment-day change (Mom's cooperative 14 → 15)", () => {
     const momExpense = (period: string) =>
       db

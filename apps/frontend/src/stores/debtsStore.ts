@@ -16,7 +16,8 @@ interface DebtsStore {
   fetchDebts: () => Promise<void>;
   addDebt: (debt: NewDebtInput) => Promise<void>;
   updateDebt: (id: string, patch: DebtPatch) => Promise<void>;
-  deleteDebt: (id: string) => Promise<void>;
+  deleteDebt: (id: string) => Promise<void>; // archives it
+  restoreDebt: (id: string) => Promise<void>;
   // Toggle a single installment month paid/unpaid (optimistic). Its expense
   // follows: paid or unpaid, never removed.
   togglePeriod: (id: string, period: string) => Promise<void>;
@@ -39,24 +40,30 @@ export const useDebtsStore = create<DebtsStore>((set, get) => ({
   },
 
   addDebt: async (debt) => {
-    const created = await debtsService.create(debt);
-    set((state) => ({ debts: [...state.debts, created] }));
+    await debtsService.create(debt);
+    await get().fetchDebts();
     // Each installment got its expense.
     await useExpenseStore.getState().fetchExpenses();
   },
 
   updateDebt: async (id, patch) => {
-    const updated = await debtsService.update(id, patch);
-    set((state) => ({
-      debts: state.debts.map((d) => (idOf(d) === id ? updated : d)),
-    }));
+    await debtsService.update(id, patch);
+    await get().fetchDebts();
     await useExpenseStore.getState().fetchExpenses();
   },
 
   deleteDebt: async (id) => {
     await debtsService.delete(id);
-    set((state) => ({ debts: state.debts.filter((d) => idOf(d) !== id) }));
+    // Archived, not removed: reload for archivedAt and lastPaymentDate.
+    await get().fetchDebts();
     // Its unpaid installment expenses went with it.
+    await useExpenseStore.getState().fetchExpenses();
+  },
+
+  restoreDebt: async (id) => {
+    await debtsService.restore(id);
+    await get().fetchDebts();
+    // Its unpaid installment expenses are back.
     await useExpenseStore.getState().fetchExpenses();
   },
 

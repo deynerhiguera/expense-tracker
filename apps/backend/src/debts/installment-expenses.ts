@@ -44,7 +44,11 @@ interface RawDebt {
   name: string;
   paymentDay: number;
   installments?: RawInstallment[];
+  archivedAt?: Date | null;
 }
+
+// Archived debts keep their paid history but no unpaid expenses.
+const ACTIVE = { archivedAt: null };
 
 interface RawExpense {
   _id: mongo.ObjectId;
@@ -104,7 +108,7 @@ export async function planInstallmentExpenses(
   dueDate: DueDateFn,
   paymentDays: Record<string, number> = {},
 ): Promise<BackfillPlan> {
-  const debts = await db.collection<RawDebt>('debts').find({}).toArray();
+  const debts = await db.collection<RawDebt>('debts').find(ACTIVE).toArray();
   const expenses = db.collection<RawExpense>('expenses');
 
   const linked = new Map<string, RawExpense[]>();
@@ -314,8 +318,8 @@ export interface PaymentDayChange {
 }
 
 /**
- * Plans moving one debt (found by exact name) to a new payment day.
- * Throws unless exactly one debt has that name. Writes nothing.
+ * Plans moving one active debt (found by exact name) to a new payment day.
+ * Throws unless exactly one active debt has that name. Writes nothing.
  */
 export async function planPaymentDayChange(
   db: mongo.Db,
@@ -328,11 +332,11 @@ export async function planPaymentDayChange(
   }
   const matches = await db
     .collection<RawDebt>('debts')
-    .find({ name: debtName })
+    .find({ ...ACTIVE, name: debtName })
     .toArray();
   if (matches.length !== 1) {
     throw new Error(
-      `Expected exactly one debt named "${debtName}", found ${matches.length}`,
+      `Expected exactly one active debt named "${debtName}", found ${matches.length}`,
     );
   }
   const debt = matches[0];

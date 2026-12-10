@@ -182,19 +182,96 @@ describe('Debt installments ↔ expenses (integration)', () => {
       expect(await periods()).toEqual(['2026-12', '2027-01']);
     });
 
+    it('are not given an expense when the debt is restored', async () => {
+      await debts.remove(debtId, userId);
+      await debts.restore(debtId, userId);
+      expect(await periods()).toEqual(['2026-12', '2027-01']);
+    });
+
     it('get one when marked paid again explicitly', async () => {
       await debts.setInstallmentPaid(debtId, userId, '2026-11', { paid: true });
       expect(await periods()).toEqual(['2026-11', '2026-12', '2027-01']);
     });
   });
 
-  it('deletes unpaid expenses and detaches paid ones when the debt is deleted', async () => {
-    await debts.setInstallmentPaid(debtId, userId, '2026-11', { paid: true });
-    await debts.remove(debtId, userId);
-    const all = await expenseModel.find({ userId }).lean();
-    expect(all).toHaveLength(1);
-    expect(all[0].debtId).toBeUndefined();
-    expect(all[0].paid).toBe(true);
+  describe('delete archives the debt', () => {
+    beforeEach(async () => {
+      await debts.setInstallmentPaid(debtId, userId, '2026-11', { paid: true });
+      await debts.remove(debtId, userId);
+    });
+
+    it('keeps the debt, marked archived, instead of removing it', async () => {
+      const debt = await debtModel.findById(debtId).lean();
+      expect(debt).not.toBeNull();
+      expect(debt?.archivedAt).toBeInstanceOf(Date);
+      expect(debt?.installments).toHaveLength(3);
+    });
+
+    it('keeps paid expenses linked and removes unpaid ones', async () => {
+      const all = await linked();
+      expect(all.map((e) => [e.debtPeriod, e.paid])).toEqual([
+        ['2026-11', true],
+      ]);
+    });
+
+    it('is read-only while archived', async () => {
+      await expect(
+        debts.setInstallmentPaid(debtId, userId, '2026-12', { paid: true }),
+      ).rejects.toThrow(ConflictException);
+      await expect(
+        debts.update(debtId, userId, { paymentDay: 9 }),
+      ).rejects.toThrow(ConflictException);
+      const [paid] = await linked();
+      await expect(
+        expenses.update(paid._id.toString(), userId, { paid: false }),
+      ).rejects.toThrow(ConflictException);
+    });
+
+    it('restores the debt and its unpaid installment expenses', async () => {
+      await debts.restore(debtId, userId);
+      expect((await debtModel.findById(debtId).lean())?.archivedAt).toBeNull();
+      expect((await linked()).map((e) => [e.debtPeriod, e.paid])).toEqual([
+        ['2026-11', true],
+        ['2026-12', false],
+        ['2027-01', false],
+      ]);
+    });
+
+    it('still lists the archived debt', async () => {
+      const all = await debts.findAll(userId);
+      expect(all).toHaveLength(1);
+      expect(all[0].archivedAt).toBeInstanceOf(Date);
+    });
+  });
+
+  describe('last payment date', () => {
+    it('is the latest paid installment expense', async () => {
+      await debts.setInstallmentPaid(debtId, userId, '2026-11', { paid: true });
+      await debts.setInstallmentPaid(debtId, userId, '2026-12', { paid: true });
+      const [debt] = await debts.findAll(userId);
+      expect(debt.lastPaymentDate?.toISOString()).toBe(
+        '2026-12-05T17:00:00.000Z',
+      );
+      expect(debt.lastPaymentSource).toBe('expense');
+    });
+
+    it('falls back to the last paid installment due day when no expense is linked', async () => {
+      await debts.setInstallmentPaid(debtId, userId, '2026-11', { paid: true });
+      await expenseModel.updateMany(
+        { debtId },
+        { $unset: { debtId: '', debtPeriod: '' } },
+      );
+      const [debt] = await debts.findAll(userId);
+      expect(debt.lastPaymentDate?.toISOString()).toBe(
+        '2026-11-05T17:00:00.000Z',
+      );
+      expect(debt.lastPaymentSource).toBe('due-date');
+    });
+
+    it('is empty when nothing is paid', async () => {
+      const [debt] = await debts.findAll(userId);
+      expect(debt.lastPaymentDate).toBeNull();
+    });
   });
 
   it("includes Mom's cooperative 2026-12 as unpaid in December's summary", async () => {

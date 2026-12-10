@@ -56,6 +56,7 @@ export function openInstallments(
   const behind: OpenInstallment[] = [];
 
   for (const debt of debts) {
+    if (debt.archivedAt) continue;
     const debtId = (debt.id ?? debt._id) as string;
     for (const installment of debt.installments) {
       if (installment.paid) continue;

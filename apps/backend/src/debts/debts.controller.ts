@@ -50,6 +50,12 @@ export class DebtsController {
     return this.debtsService.setInstallmentPaid(id, user.id, period, dto);
   }
 
+  @Post(':id/restore')
+  restore(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+    return this.debtsService.restore(id, user.id);
+  }
+
+  // Archives the debt (soft delete); see DebtsService.remove.
   @Delete(':id')
   remove(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
     return this.debtsService.remove(id, user.id);

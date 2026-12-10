@@ -1,4 +1,5 @@
 import {
+  ConflictException,
   Injectable,
   Logger,
   NotFoundException,
@@ -76,8 +77,55 @@ export class DebtsService implements OnModuleInit {
     return debt;
   }
 
-  findAll(userId: string) {
-    return this.debtModel.find({ userId }).sort({ createdAt: 1 });
+  // All debts, archived ones included (the client splits them), each with
+  // the date of its last payment: the latest paid installment expense, or,
+  // when none is linked (payments recorded before expenses were linked), the
+  // due day of the last paid installment.
+  async findAll(userId: string) {
+    const debts = await this.debtModel.find({ userId }).sort({ createdAt: 1 });
+    const latest = await this.expenseModel.aggregate<{
+      _id: string;
+      date: Date;
+    }>([
+      {
+        $match: {
+          userId,
+          paid: true,
+          debtId: { $in: debts.map((d) => d._id.toString()) },
+        },
+      },
+      { $group: { _id: '$debtId', date: { $max: '$date' } } },
+    ]);
+    const paidOn = new Map(latest.map((l) => [l._id, l.date]));
+
+    return debts.map((debt) => {
+      const fromExpense = paidOn.get(debt._id.toString());
+      const lastPaid = debt.installments.filter((i) => i.paid).at(-1);
+      return {
+        ...debt.toObject(),
+        lastPaymentDate:
+          fromExpense ??
+          (lastPaid
+            ? installmentDueDate(lastPaid.period, debt.paymentDay)
+            : null),
+        lastPaymentSource: fromExpense
+          ? 'expense'
+          : lastPaid
+            ? 'due-date'
+            : null,
+      };
+    });
+  }
+
+  private async findEditable(id: string, userId: string) {
+    const debt = await this.debtModel.findOne({ _id: id, userId });
+    if (!debt) throw new NotFoundException('Debt not found');
+    if (debt.archivedAt) {
+      throw new ConflictException(
+        'This debt is archived. Restore it on the debts page to change it.',
+      );
+    }
+    return debt;
   }
 
   // Replacing the schedule (edit form, MCP) keeps the mirrored expenses in
@@ -85,8 +133,7 @@ export class DebtsService implements OnModuleInit {
   // payment day moves the unpaid ones, and a dropped installment loses its
   // expense.
   async update(id: string, userId: string, dto: UpdateDebtDto) {
-    const before = await this.debtModel.findOne({ _id: id, userId });
-    if (!before) return null;
+    const before = await this.findEditable(id, userId);
 
     const debt = await this.debtModel.findOneAndUpdate(
       { _id: id, userId },
@@ -128,8 +175,7 @@ export class DebtsService implements OnModuleInit {
     period: string,
     dto: SetInstallmentPaidDto,
   ) {
-    const debt = await this.debtModel.findOne({ _id: id, userId });
-    if (!debt) throw new NotFoundException('Debt not found');
+    const debt = await this.findEditable(id, userId);
 
     const installment = debt.installments.find((i) => i.period === period);
     if (!installment) throw new NotFoundException('Installment not found');
@@ -195,17 +241,30 @@ export class DebtsService implements OnModuleInit {
     );
   }
 
+  // Deleting a debt archives it: it stays (read-only) with its paid
+  // expenses still linked, so its history survives and it can be restored.
+  // Its unpaid installments stop counting: their expenses are removed.
   async remove(id: string, userId: string) {
-    const debt = await this.debtModel.findOneAndDelete({ _id: id, userId });
-    if (debt) {
-      // What was never paid goes with the debt; what was paid stays as
-      // history, detached from the gone debt.
-      await this.expenseModel.deleteMany({ userId, debtId: id, paid: false });
-      await this.expenseModel.updateMany(
-        { userId, debtId: id },
-        { $unset: { debtId: '', debtPeriod: '' } },
-      );
+    const debt = await this.debtModel.findOne({ _id: id, userId });
+    if (!debt) return null;
+    if (!debt.archivedAt) {
+      debt.archivedAt = new Date();
+      await debt.save();
     }
+    await this.expenseModel.deleteMany({ userId, debtId: id, paid: false });
+    return debt;
+  }
+
+  // Undo an archive: the debt is active again and its unpaid installments
+  // get their expenses back.
+  async restore(id: string, userId: string) {
+    const debt = await this.debtModel.findOne({ _id: id, userId });
+    if (!debt) throw new NotFoundException('Debt not found');
+    if (debt.archivedAt) {
+      debt.archivedAt = null;
+      await debt.save();
+    }
+    await this.syncInstallmentExpenses(debt);
     return debt;
   }
 

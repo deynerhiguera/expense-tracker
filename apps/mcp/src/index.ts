@@ -353,18 +353,38 @@ server.registerTool(
   {
     title: 'List debts',
     description:
-      'List debts with their installment schedule (period YYYY-MM, amount, paid) and remaining balance.',
-    inputSchema: {},
+      'List debts with their installment schedule (period YYYY-MM, amount, paid), remaining balance, ' +
+      'last payment date and status: "active", "paid-off" (every installment paid) or "archived" ' +
+      '(deleted on the debts page; kept for its paid history, its unpaid installments no longer count). ' +
+      'Archived debts are left out unless includeArchived is true.',
+    inputSchema: {
+      includeArchived: z.boolean().default(false).describe('Include archived (deleted) debts'),
+    },
     annotations: { readOnlyHint: true },
   },
-  safe(async () => {
-    type Debt = { name: string; installments: { amount: number; paid: boolean }[] };
+  safe(async ({ includeArchived }) => {
+    type Debt = {
+      name: string;
+      archivedAt?: string | null;
+      installments: { amount: number; paid: boolean }[];
+    };
     const debts = await api<Debt[]>('GET', '/debts');
-    return debts.map((d) => ({
-      ...d,
-      remaining: d.installments.filter((i) => !i.paid).reduce((s, i) => s + i.amount, 0),
-      installmentsLeft: d.installments.filter((i) => !i.paid).length,
-    }));
+    return debts
+      .map((d) => {
+        const unpaid = d.installments.filter((i) => !i.paid);
+        const status = d.archivedAt
+          ? 'archived'
+          : d.installments.length > 0 && unpaid.length === 0
+            ? 'paid-off'
+            : 'active';
+        return {
+          ...d,
+          status,
+          remaining: unpaid.reduce((s, i) => s + i.amount, 0),
+          installmentsLeft: unpaid.length,
+        };
+      })
+      .filter((d) => includeArchived || d.status !== 'archived');
   }),
 );
 

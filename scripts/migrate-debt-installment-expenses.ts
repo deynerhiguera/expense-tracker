@@ -13,6 +13,8 @@
 // link back. Anything else odd (a paid installment with no expense, a linked
 // expense whose paid state disagrees, duplicates) is only reported.
 //
+// Archived (deleted) debts are skipped: they keep only their paid history.
+//
 // Optionally it also moves one debt to a new payment day first
 // (--payment-day "<exact debt name>=<day>"): the debt's paymentDay changes,
 // its unpaid installment expenses move to the new day, paid ones keep their

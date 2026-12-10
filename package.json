@@ -16,6 +16,7 @@
     "dev:demo": "node scripts/demo.mjs",
     "desktop:build": "npm run package:mac --workspace=apps/desktop",
     "desktop:install": "npm run install:mac --workspace=apps/desktop",
-    "migrate:dates": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/migrate-dates-to-bogota-noon.ts"
+    "migrate:dates": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/migrate-dates-to-bogota-noon.ts",
+    "migrate:debt-expenses": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/migrate-debt-installment-expenses.ts"
   }
 }

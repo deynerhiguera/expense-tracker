@@ -6,6 +6,7 @@ import {
   Trash2,
   ChevronUp,
   ChevronDown,
+  AlertTriangle,
 } from 'lucide-react';
 import {
   Card,
@@ -27,6 +28,7 @@ import { useDebtsStore } from '../../../stores/debtsStore';
 import { openInstallments } from '../../../utils/installments';
 import { InstallmentsToPay } from '../components/InstallmentsToPay';
 import { formatCurrency, formatDate } from '../../../utils/format';
+import { localDateKey, todayKey } from '../../../utils/dates';
 import {
   presetToRange,
   rangeContains,
@@ -136,10 +138,15 @@ export const ExpensesList: React.FC = () => {
   }) => {
     const id = e.id ?? e._id;
     if (!id) return;
-    // Installment payments are managed from the debts page (or deleted here).
-    if (e.debtId) return;
+    // For a debt installment the backend pays (or un-pays) the installment
+    // too; the store then refreshes the debts.
     await updateExpense(id, { paid: !e.paid });
   };
+
+  const today = todayKey();
+  // An installment still unpaid after its due day.
+  const isOverdue = (e: { paid?: boolean; debtId?: string; date: string }) =>
+    Boolean(e.debtId) && !e.paid && localDateKey(e.date) < today;
 
   const total = sorted.reduce((s, e) => s + e.amount, 0);
   const avg = sorted.length > 0 ? total / sorted.length : 0;
@@ -157,11 +164,7 @@ export const ExpensesList: React.FC = () => {
   const handleDelete = async (id?: string) => {
     const realId = id;
     if (!realId) return;
-    const linked = expenses.find((e) => (e.id ?? e._id) === realId)?.debtId;
-    const msg = linked
-      ? 'Delete this installment payment? The installment will be marked unpaid on the debts page.'
-      : 'Delete this expense? This cannot be undone.';
-    if (!window.confirm(msg)) return;
+    if (!window.confirm('Delete this expense? This cannot be undone.')) return;
     await deleteExpense(realId);
   };
 
@@ -368,10 +371,16 @@ export const ExpensesList: React.FC = () => {
               {sorted.map((e) => {
                 const id = e.id ?? e._id ?? '';
                 const isPaid = Boolean(e.paid);
+                const overdue = isOverdue(e);
                 return (
                   <Tr key={id}>
                     <Td>
-                      <span className="mono text-xs text-zinc-500 whitespace-nowrap">
+                      <span
+                        className={`mono text-xs whitespace-nowrap inline-flex items-center gap-1 ${
+                          overdue ? 'text-rose-600 font-semibold' : 'text-zinc-500'
+                        }`}
+                      >
+                        {overdue && <AlertTriangle size={11} />}
                         {formatDate(e.date)}
                       </span>
                     </Td>
@@ -404,8 +413,12 @@ export const ExpensesList: React.FC = () => {
                     <Td align="center">
                       <button
                         onClick={() => handleTogglePaid(e)}
-                        className="inline-flex"
-                        title={e.debtId ? 'Installment payment — manage it on the debts page' : undefined}
+                        className="inline-flex items-center gap-1"
+                        title={
+                          e.debtId
+                            ? `Debt installment — also marks it ${isPaid ? 'unpaid' : 'paid'} on the debts page`
+                            : undefined
+                        }
                       >
                         <span
                           className={`pill ${
@@ -414,16 +427,29 @@ export const ExpensesList: React.FC = () => {
                         >
                           {isPaid ? 'paid' : 'unpaid'}
                         </span>
+                        {overdue && (
+                          <span className="pill bg-rose-600 text-white">overdue</span>
+                        )}
                       </button>
                     </Td>
                     <Td align="right" className="pr-4">
-                      <button
-                        onClick={() => handleDelete(id)}
-                        className="mono text-xs text-zinc-400 hover:text-rose-600 inline-flex items-center gap-1 transition-colors"
-                      >
-                        <Trash2 size={11} />
-                        delete
-                      </button>
+                      {e.debtId ? (
+                        // Lives as long as the installment: edit the debt instead.
+                        <span
+                          className="mono text-[11px] text-zinc-300"
+                          title="Debt installment — edit or delete the debt on the debts page"
+                        >
+                          —
+                        </span>
+                      ) : (
+                        <button
+                          onClick={() => handleDelete(id)}
+                          className="mono text-xs text-zinc-400 hover:text-rose-600 inline-flex items-center gap-1 transition-colors"
+                        >
+                          <Trash2 size={11} />
+                          delete
+                        </button>
+                      )}
                     </Td>
                   </Tr>
                 );

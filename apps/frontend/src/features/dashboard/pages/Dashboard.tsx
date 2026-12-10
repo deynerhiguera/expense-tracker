@@ -103,7 +103,8 @@ const toLocalDay = (s: string): Date | null => {
 const formatMonth = (m: string): string => {
   const d = m ? toLocalDay(m) : null;
   if (!d) return m;
-  return d.toLocaleDateString('en-US', { timeZone: APP_TIME_ZONE, month: 'short', year: '2-digit' });
+  // "Dec 2025": a 2-digit year ("Dec 25") reads like a day.
+  return d.toLocaleDateString('en-US', { timeZone: APP_TIME_ZONE, month: 'short', year: 'numeric' });
 };
 
 const formatDateShort = (dateStr: string): string => {
@@ -174,8 +175,8 @@ export const Dashboard: React.FC = () => {
       .slice(0, 8);
   }, [inRange, endOfToday]);
 
-  // Loan installments still owed for the selected range: the ones due in it
-  // plus any earlier months you skipped (paid ones are already expenses).
+  // Installments due in the range are expenses already (paid or not); this
+  // adds the earlier months you skipped, which are still owed.
   const installments = useMemo(() => openInstallments(loans, range), [loans, range]);
 
   const totalExpenses = summary?.expenses ?? 0;
@@ -292,7 +293,6 @@ export const Dashboard: React.FC = () => {
       <RealNumberCard
         income={totalIncome}
         expenses={totalExpenses}
-        installmentsDue={installments.dueTotal}
         installmentsBehind={installments.behindTotal}
         behindCount={installments.behind.length}
         rangeLabel={describeRange(range, dateRange.preset)}

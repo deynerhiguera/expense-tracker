@@ -12,6 +12,10 @@ export interface Debt {
   name: string;
   paymentDay: number; // day of month the installment is due (1–31)
   installments: Installment[];
+  archivedAt?: string | null; // set when deleted: archived, can be restored
+  // Latest paid installment expense, or the last paid installment's due day.
+  lastPaymentDate?: string | null;
+  lastPaymentSource?: 'expense' | 'due-date' | null;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -46,8 +50,8 @@ export const debtsService = {
     return response.data;
   },
 
-  // Mark one installment paid/unpaid; the backend records (or removes) the
-  // matching expense so it shows on the expenses page and in the real number.
+  // Mark one installment paid/unpaid; the backend marks its expense (which
+  // always exists, in the installment's month) paid/unpaid to match.
   setInstallmentPaid: async (
     id: string,
     period: string,
@@ -59,7 +63,14 @@ export const debtsService = {
     return response.data;
   },
 
-  delete: async (id: string): Promise<void> => {
-    await api.delete(`/debts/${id}`);
+  // Archives the debt (soft delete); restore() brings it back.
+  delete: async (id: string): Promise<Debt> => {
+    const response = await api.delete(`/debts/${id}`);
+    return response.data;
+  },
+
+  restore: async (id: string): Promise<Debt> => {
+    const response = await api.post(`/debts/${id}/restore`);
+    return response.data;
   },
 };

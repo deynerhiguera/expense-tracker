@@ -7,8 +7,8 @@ export class SetInstallmentPaidDto {
   paid: boolean;
 
   // When the money actually left ("YYYY-MM-DD", read as a Bogotá date).
-  // Defaults to today, so catching up on an installment you were behind on
-  // counts in the month you pay it.
+  // Accepted for older clients but not used: the installment's expense stays
+  // dated on its due day, so it counts in its own month.
   @IsOptional()
   @Transform(({ value }) => parseDateInput(value))
   @IsDate()

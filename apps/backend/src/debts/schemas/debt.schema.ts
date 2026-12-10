@@ -31,6 +31,11 @@ export class Debt extends Document {
 
   @Prop({ required: true })
   userId: string;
+
+  // Set when the debt is deleted: it is archived, not removed, so its paid
+  // history stays. Archived debts are read-only until restored.
+  @Prop({ type: Date, default: null })
+  archivedAt?: Date | null;
 }
 
 export const DebtSchema = SchemaFactory.createForClass(Debt);

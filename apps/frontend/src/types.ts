@@ -7,7 +7,7 @@ export interface Expense {
   date: string;
   paid?: boolean;
   yearly?: boolean; // yearly bill: `date` is the due date
-  debtId?: string; // set when this expense is a paid debt installment
+  debtId?: string; // set when this expense is a debt installment (paid or not)
   debtPeriod?: string; // "YYYY-MM" of that installment
   createdAt?: string;
   updatedAt?: string;

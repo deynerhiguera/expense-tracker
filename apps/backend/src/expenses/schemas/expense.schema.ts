@@ -1,6 +1,10 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Document } from 'mongoose';
 import { parseDateInput } from '../../common/dates';
+import {
+  DEBT_LINK_INDEX_KEY,
+  DEBT_LINK_INDEX_OPTIONS,
+} from '../../debts/installment-expenses';
 
 @Schema({ timestamps: true })
 export class Expense extends Document {
@@ -28,8 +32,9 @@ export class Expense extends Document {
   @Prop({ default: false })
   yearly: boolean;
 
-  // Set when the expense records a paid debt installment (see DebtsService).
-  // Deleting the expense un-marks that installment.
+  // Set when the expense mirrors a debt installment (see DebtsService): every
+  // installment has one, paid or not, and its paid state follows the
+  // installment's. Such an expense can't be deleted on its own.
   @Prop()
   debtId?: string;
 
@@ -41,4 +46,5 @@ export class Expense extends Document {
 }
 
 export const ExpenseSchema = SchemaFactory.createForClass(Expense);
-ExpenseSchema.index({ userId: 1, debtId: 1, debtPeriod: 1 });
+// One expense per debt + period.
+ExpenseSchema.index(DEBT_LINK_INDEX_KEY, DEBT_LINK_INDEX_OPTIONS);

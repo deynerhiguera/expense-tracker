@@ -1,21 +1,27 @@
+import { ConflictException } from '@nestjs/common';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import mongoose, { Model } from 'mongoose';
 import { DebtsService, DEBT_EXPENSE_CATEGORY } from './debts.service';
 import { Debt, DebtSchema } from './schemas/debt.schema';
 import { Expense, ExpenseSchema } from '../expenses/schemas/expense.schema';
 import { ExpensesService } from '../expenses/expenses.service';
+import { Income, IncomeSchema } from '../income/schemas/income.schema';
+import { AnalyticsService } from '../analytics/analytics.service';
 import { UsersService } from '../users/users.service';
+import { monthRange } from '../common/dates';
 
-// Paying a debt installment must show up as an expense, and the two must stay
-// in step whichever side you change.
+// Every debt installment is an expense in its own month, paid or not, and the
+// two stay in step whichever page you change.
 describe('Debt installments ↔ expenses (integration)', () => {
   const userId = 'user-1';
   let mongod: MongoMemoryServer;
   let conn: mongoose.Connection;
   let debtModel: Model<Debt>;
   let expenseModel: Model<Expense>;
+  let incomeModel: Model<Income>;
   let debts: DebtsService;
   let expenses: ExpensesService;
+  let analytics: AnalyticsService;
   let debtId: string;
 
   beforeAll(async () => {
@@ -23,13 +29,17 @@ describe('Debt installments ↔ expenses (integration)', () => {
     conn = await mongoose.createConnection(mongod.getUri()).asPromise();
     debtModel = conn.model<Debt>(Debt.name, DebtSchema);
     expenseModel = conn.model<Expense>(Expense.name, ExpenseSchema);
+    incomeModel = conn.model<Income>(Income.name, IncomeSchema);
+    await expenseModel.init(); // build the unique debt + period index
     debts = new DebtsService(debtModel, expenseModel, {} as UsersService);
     expenses = new ExpensesService(expenseModel, debtModel);
+    analytics = new AnalyticsService(expenseModel, incomeModel);
   });
 
   beforeEach(async () => {
     await debtModel.deleteMany({});
     await expenseModel.deleteMany({});
+    await incomeModel.deleteMany({});
     const debt = await debts.create(userId, {
       name: 'Laptop',
       monthlyAmount: 250,
@@ -45,48 +55,86 @@ describe('Debt installments ↔ expenses (integration)', () => {
     await mongod?.stop();
   });
 
-  const linked = () => expenseModel.find({ userId, debtId }).lean();
+  const linked = () =>
+    expenseModel.find({ userId, debtId }).sort({ debtPeriod: 1 }).lean();
+  const linkedFor = async (period: string) =>
+    (await linked()).filter((e) => e.debtPeriod === period);
+  const installment = async (period: string) =>
+    (await debtModel.findById(debtId).lean())?.installments.find(
+      (i) => i.period === period,
+    );
 
-  it('records a paid installment as an expense on the day it was paid', async () => {
+  it('shows an unpaid installment as an unpaid expense on its due day', async () => {
+    const all = await linked();
+    expect(all.map((e) => e.debtPeriod)).toEqual([
+      '2026-11',
+      '2026-12',
+      '2027-01',
+    ]);
+    expect(all[0]).toMatchObject({
+      description: 'Laptop · installment 2026-11',
+      amount: 250,
+      category: DEBT_EXPENSE_CATEGORY,
+      paid: false,
+    });
+    // 2026-11-05 at noon Bogotá (UTC−5).
+    expect(all[0].date.toISOString()).toBe('2026-11-05T17:00:00.000Z');
+  });
+
+  it('marks the installment paid when its expense is paid on the expenses page', async () => {
+    const [expense] = await linkedFor('2026-11');
+    await expenses.update(expense._id.toString(), userId, { paid: true });
+    expect((await installment('2026-11'))?.paid).toBe(true);
+    expect((await installment('2026-12'))?.paid).toBe(false);
+  });
+
+  it('marks the expense paid when the installment is paid on the debts page, keeping its date', async () => {
     await debts.setInstallmentPaid(debtId, userId, '2026-11', {
       paid: true,
       paidOn: new Date('2026-12-07T17:00:00.000Z'),
     });
-    const [expense] = await linked();
-    expect(expense).toMatchObject({
-      description: 'Laptop · installment 2026-11',
-      amount: 250,
-      category: DEBT_EXPENSE_CATEGORY,
-      paid: true,
-      debtPeriod: '2026-11',
-    });
-    expect(expense.date.toISOString()).toBe('2026-12-07T17:00:00.000Z');
+    const [expense] = await linkedFor('2026-11');
+    expect(expense.paid).toBe(true);
+    expect(expense.date.toISOString()).toBe('2026-11-05T17:00:00.000Z');
   });
 
-  it('defaults the payment date to today at Bogotá noon', async () => {
-    await debts.setInstallmentPaid(debtId, userId, '2026-11', { paid: true });
-    const [expense] = await linked();
-    expect(expense.date.toISOString()).toMatch(/T17:00:00\.000Z$/);
-  });
-
-  it('never duplicates the expense when marked paid twice', async () => {
-    await debts.setInstallmentPaid(debtId, userId, '2026-11', { paid: true });
-    await debts.setInstallmentPaid(debtId, userId, '2026-11', { paid: true });
-    expect(await linked()).toHaveLength(1);
-  });
-
-  it('removes the expense when the installment is marked unpaid', async () => {
+  it('keeps the expense, as unpaid, when the installment is unpaid on the debts page', async () => {
     await debts.setInstallmentPaid(debtId, userId, '2026-11', { paid: true });
     await debts.setInstallmentPaid(debtId, userId, '2026-11', { paid: false });
-    expect(await linked()).toHaveLength(0);
+    const found = await linkedFor('2026-11');
+    expect(found).toHaveLength(1);
+    expect(found[0].paid).toBe(false);
   });
 
-  it('marks the installment unpaid when its expense is deleted', async () => {
+  it('never duplicates the expense when paid twice', async () => {
     await debts.setInstallmentPaid(debtId, userId, '2026-11', { paid: true });
-    const [expense] = await linked();
-    await expenses.remove(expense._id.toString(), userId);
-    const debt = await debtModel.findById(debtId).lean();
-    expect(debt?.installments.find((i) => i.period === '2026-11')?.paid).toBe(false);
+    await debts.setInstallmentPaid(debtId, userId, '2026-11', { paid: true });
+    const [expense] = await linkedFor('2026-11');
+    await expenses.update(expense._id.toString(), userId, { paid: true });
+    expect(await linkedFor('2026-11')).toHaveLength(1);
+    expect(await linked()).toHaveLength(3);
+  });
+
+  it('rejects a second expense for the same debt + period', async () => {
+    await expect(
+      expenseModel.create({
+        userId,
+        debtId,
+        debtPeriod: '2026-11',
+        description: 'copy',
+        amount: 250,
+        category: DEBT_EXPENSE_CATEGORY,
+        date: '2026-11-05',
+      }),
+    ).rejects.toThrow(/duplicate key/);
+  });
+
+  it('refuses to delete an installment expense on its own', async () => {
+    const [expense] = await linkedFor('2026-11');
+    await expect(
+      expenses.remove(expense._id.toString(), userId),
+    ).rejects.toThrow(ConflictException);
+    expect(await linked()).toHaveLength(3);
   });
 
   it('syncs expenses when the whole schedule is replaced (edit form, MCP)', async () => {
@@ -96,19 +144,105 @@ describe('Debt installments ↔ expenses (integration)', () => {
       paid: i.period !== '2027-01',
     }));
     await debts.update(debtId, userId, { installments });
-    expect((await linked()).map((e) => e.debtPeriod).sort()).toEqual(['2026-11', '2026-12']);
+    expect((await linked()).map((e) => [e.debtPeriod, e.paid])).toEqual([
+      ['2026-11', true],
+      ['2026-12', true],
+      ['2027-01', false],
+    ]);
 
+    // Drop the last installment and move the payment day.
     await debts.update(debtId, userId, {
-      installments: installments.map((i) => ({ ...i, paid: i.period === '2026-12' })),
+      paymentDay: 20,
+      installments: installments.slice(0, 2).map((i) => ({
+        ...i,
+        paid: i.period === '2026-12',
+      })),
     });
-    expect((await linked()).map((e) => e.debtPeriod)).toEqual(['2026-12']);
+    const after = await linked();
+    expect(after.map((e) => [e.debtPeriod, e.paid])).toEqual([
+      ['2026-11', false],
+      ['2026-12', true],
+    ]);
+    // Unpaid moves to the new day; paid keeps its date.
+    expect(after[0].date.toISOString()).toBe('2026-11-20T17:00:00.000Z');
+    expect(after[1].date.toISOString()).toBe('2026-12-05T17:00:00.000Z');
   });
 
-  it('keeps paid expenses but detaches them when the debt is deleted', async () => {
+  describe('paid installments recorded before expenses were linked', () => {
+    // As in the real data: paid, but the payment was entered by hand under
+    // another description, so no linked expense exists.
+    beforeEach(async () => {
+      await debts.setInstallmentPaid(debtId, userId, '2026-11', { paid: true });
+      await expenseModel.deleteMany({ debtId, debtPeriod: '2026-11' });
+    });
+    const periods = async () => (await linked()).map((e) => e.debtPeriod);
+
+    it('are not given an expense when the payment day changes', async () => {
+      await debts.update(debtId, userId, { paymentDay: 20 });
+      expect(await periods()).toEqual(['2026-12', '2027-01']);
+    });
+
+    it('get one when marked paid again explicitly', async () => {
+      await debts.setInstallmentPaid(debtId, userId, '2026-11', { paid: true });
+      expect(await periods()).toEqual(['2026-11', '2026-12', '2027-01']);
+    });
+  });
+
+  it('deletes unpaid expenses and detaches paid ones when the debt is deleted', async () => {
     await debts.setInstallmentPaid(debtId, userId, '2026-11', { paid: true });
     await debts.remove(debtId, userId);
     const all = await expenseModel.find({ userId }).lean();
     expect(all).toHaveLength(1);
     expect(all[0].debtId).toBeUndefined();
+    expect(all[0].paid).toBe(true);
+  });
+
+  it("includes Mom's cooperative 2026-12 as unpaid in December's summary", async () => {
+    const mom = await debts.create(userId, {
+      name: "Mom's cooperative",
+      monthlyAmount: 172000,
+      totalMonths: 24,
+      startMonth: '2025-05',
+      paymentDay: 14,
+    });
+    // Paid through 2026-08, as in the real data.
+    for (const inst of mom.installments.filter((i) => i.period <= '2026-08')) {
+      await debts.setInstallmentPaid(mom._id.toString(), userId, inst.period, {
+        paid: true,
+      });
+    }
+    await incomeModel.create({
+      userId,
+      source: 'Salary',
+      amount: 3_000_000,
+      date: '2026-12-01',
+    });
+
+    const summary = await analytics.getSummary(userId, monthRange('2026-12'));
+    // Mom's 2026-12 (172,000) + Laptop 2026-12 (250), both unpaid.
+    expect(summary).toMatchObject({
+      period: '2026-12',
+      income: 3_000_000,
+      expenses: 172_250,
+      paid: 0,
+      unpaid: 172_250,
+      count: 2,
+      balance: 3_000_000 - 172_250,
+    });
+
+    const [december] = await expenseModel
+      .find({ userId, debtId: mom._id.toString(), debtPeriod: '2026-12' })
+      .lean();
+    expect(december.date.toISOString()).toBe('2026-12-14T17:00:00.000Z');
+    expect(december.paid).toBe(false);
+
+    const trend = await analytics.getMonthlyTrend(
+      userId,
+      1,
+      new Date('2026-12-10T17:00:00.000Z'),
+    );
+    expect(trend).toEqual([
+      { month: '2026-12', expenses: 172_250, income: 3_000_000 },
+    ]);
   });
 });

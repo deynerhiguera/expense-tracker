@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { ConflictException, Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { Expense } from './schemas/expense.schema';
@@ -30,24 +30,41 @@ export class ExpensesService {
     return this.expenseModel.findOne({ _id: id, userId });
   }
 
+  // Paying (or un-paying) an installment's expense here pays (or un-pays)
+  // the installment on the debts page too.
   async update(id: string, userId: string, updateExpenseDto: UpdateExpenseDto) {
-    return this.expenseModel.findOneAndUpdate(
+    const expense = await this.expenseModel.findOneAndUpdate(
       { _id: id, userId },
       updateExpenseDto,
-      { new: true },
+      { returnDocument: 'after' },
     );
-  }
-
-  async remove(id: string, userId: string) {
-    const expense = await this.expenseModel.findOneAndDelete({ _id: id, userId });
-    // A deleted installment payment means that installment is unpaid again.
-    if (expense?.debtId && expense.debtPeriod) {
+    if (
+      expense?.debtId &&
+      expense.debtPeriod &&
+      updateExpenseDto.paid !== undefined
+    ) {
       await this.debtModel.updateOne(
-        { _id: expense.debtId, userId, 'installments.period': expense.debtPeriod },
-        { $set: { 'installments.$.paid': false } },
+        {
+          _id: expense.debtId,
+          userId,
+          'installments.period': expense.debtPeriod,
+        },
+        { $set: { 'installments.$.paid': expense.paid } },
       );
     }
     return expense;
+  }
+
+  // An installment's expense lives as long as the installment: change the
+  // debt (or delete it) instead.
+  async remove(id: string, userId: string) {
+    const expense = await this.expenseModel.findOne({ _id: id, userId });
+    if (expense?.debtId) {
+      throw new ConflictException(
+        'This expense is a debt installment. Mark it paid or unpaid, or edit the debt on the debts page.',
+      );
+    }
+    return this.expenseModel.findOneAndDelete({ _id: id, userId });
   }
 
   async getMonthlyTotal(userId: string, { start, end }: LocalRange) {

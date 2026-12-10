@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Plus, Trash2, Check, Clock, CheckCircle2, AlertTriangle } from 'lucide-react';
+import { Plus, Trash2, Check, Clock, CheckCircle2, AlertTriangle, Pencil } from 'lucide-react';
 import { Card, Button, Badge, Stat } from '../../../components/ui';
 import { AddDebtModal } from '../../../components/modals/AddDebtModal';
 import { useDebtsStore } from '../../../stores/debtsStore';
@@ -58,7 +58,7 @@ const computeDebt = (debt: Debt, today: Date): DebtStats => {
 };
 
 export const DebtsList: React.FC = () => {
-  const { debts, fetchDebts, togglePeriod, deleteDebt } = useDebtsStore();
+  const { debts, fetchDebts, togglePeriod, deleteDebt, updateDebt } = useDebtsStore();
   const [showModal, setShowModal] = useState(false);
   const today = startOfToday();
 
@@ -160,6 +160,9 @@ export const DebtsList: React.FC = () => {
               onDelete={() =>
                 handleDelete((debt.id ?? debt._id) as string, debt.name)
               }
+              onPaymentDay={(paymentDay) =>
+                updateDebt((debt.id ?? debt._id) as string, { paymentDay })
+              }
             />
           ))}
         </div>
@@ -194,13 +197,78 @@ const StatusBadge: React.FC<{ s: DebtStats }> = ({ s }) => {
   );
 };
 
+// Inline editor for the day of the month installments are due. Saving moves
+// the unpaid installments' expenses to the new day; paid ones keep theirs.
+const PaymentDayEditor: React.FC<{
+  value: number;
+  onSave: (day: number) => Promise<void>;
+}> = ({ value, onSave }) => {
+  const [editing, setEditing] = useState(false);
+  const [day, setDay] = useState(value);
+  const [saving, setSaving] = useState(false);
+
+  if (!editing) {
+    return (
+      <button
+        onClick={() => {
+          setDay(value);
+          setEditing(true);
+        }}
+        title="Change the payment day"
+        className="mono text-xs text-zinc-500 hover:text-zinc-900 inline-flex items-center gap-1"
+      >
+        due day {value}
+        <Pencil size={10} />
+      </button>
+    );
+  }
+  return (
+    <span className="inline-flex items-center gap-1 mono text-xs">
+      <label htmlFor="payment-day" className="text-zinc-500">
+        due day
+      </label>
+      <select
+        id="payment-day"
+        value={day}
+        onChange={(e) => setDay(Number(e.target.value))}
+        className="border border-zinc-200 rounded px-1 py-0.5 bg-white"
+      >
+        {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => (
+          <option key={d} value={d}>
+            {d}
+          </option>
+        ))}
+      </select>
+      <button
+        disabled={saving}
+        onClick={async () => {
+          setSaving(true);
+          try {
+            if (day !== value) await onSave(day);
+            setEditing(false);
+          } finally {
+            setSaving(false);
+          }
+        }}
+        className="px-1.5 py-0.5 rounded border border-emerald-300 text-emerald-700 bg-emerald-50 disabled:opacity-50"
+      >
+        save
+      </button>
+      <button onClick={() => setEditing(false)} className="text-zinc-400 hover:text-zinc-700">
+        cancel
+      </button>
+    </span>
+  );
+};
+
 const DebtCard: React.FC<{
   debt: Debt;
   s: DebtStats;
   today: Date;
   onToggle: (period: string) => void;
   onDelete: () => void;
-}> = ({ debt, s, today, onToggle, onDelete }) => {
+  onPaymentDay: (day: number) => Promise<void>;
+}> = ({ debt, s, today, onToggle, onDelete, onPaymentDay }) => {
   const amountLabel = s.uniformAmount
     ? `${formatCurrency(s.uniformAmount)}/mo`
     : 'irregular plan';
@@ -208,9 +276,10 @@ const DebtCard: React.FC<{
   return (
     <Card
       title={`// ${debt.name}`}
-      subtitle={`${amountLabel} · due day ${debt.paymentDay} · ${s.paidCount}/${s.count} installments`}
+      subtitle={`${amountLabel} · ${s.paidCount}/${s.count} installments`}
       actions={
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-3">
+          <PaymentDayEditor value={debt.paymentDay} onSave={onPaymentDay} />
           <StatusBadge s={s} />
           <button
             onClick={onDelete}

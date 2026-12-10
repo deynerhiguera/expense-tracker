@@ -3,7 +3,9 @@ import mongoose from 'mongoose';
 import {
   DEBT_LINK_INDEX_NAME,
   applyInstallmentExpenses,
+  applyPaymentDayChange,
   planInstallmentExpenses,
+  planPaymentDayChange,
 } from './installment-expenses';
 import { installmentDueDate } from './debts.service';
 
@@ -216,4 +218,78 @@ describe('Installment expense backfill (migration)', () => {
     expect(result.index).toBe('skipped (duplicates)');
   });
 
+  describe("payment-day change (Mom's cooperative 14 → 15)", () => {
+    const momExpense = (period: string) =>
+      db
+        .collection('expenses')
+        .findOne({ debtId: momId.toString(), debtPeriod: period });
+
+    const run = async () => {
+      const change = await planPaymentDayChange(
+        db,
+        "Mom's cooperative",
+        15,
+        installmentDueDate,
+      );
+      const plan = await planInstallmentExpenses(db, installmentDueDate, {
+        [change.debtId]: change.to,
+      });
+      const day = await applyPaymentDayChange(db, change);
+      const backfill = await applyInstallmentExpenses(db, plan);
+      return { change, day, backfill };
+    };
+
+    it('moves unpaid expenses to the 15th, keeps paid dates, and creates new ones on the 15th', async () => {
+      // An unpaid expense that already exists on the 14th.
+      await db.collection('expenses').insertOne({
+        userId,
+        debtId: momId.toString(),
+        debtPeriod: '2026-09',
+        description: "Mom's cooperative · installment 2026-09",
+        amount: 172000,
+        category: 'Debts',
+        date: new Date('2026-09-14T17:00:00.000Z'),
+        paid: false,
+      });
+
+      const { change, day } = await run();
+      expect(change).toMatchObject({ from: 14, to: 15 });
+      expect(change.moves.map((m) => m.period)).toEqual(['2026-09']);
+      expect(day).toEqual({ debtUpdated: 1, moved: 1 });
+
+      expect(
+        (await db.collection('debts').findOne({ _id: momId }))?.paymentDay,
+      ).toBe(15);
+      expect((await momExpense('2026-09'))?.date).toEqual(
+        new Date('2026-09-15T17:00:00.000Z'),
+      );
+      expect((await momExpense('2026-12'))?.date).toEqual(
+        new Date('2026-12-15T17:00:00.000Z'),
+      );
+      // Paid keeps the day it was paid.
+      expect((await momExpense('2026-08'))?.date).toEqual(paidOn);
+    });
+
+    it('is idempotent', async () => {
+      await run();
+      const before = await db
+        .collection('expenses')
+        .find({})
+        .sort({ _id: 1 })
+        .toArray();
+      const { change, day, backfill } = await run();
+      expect(change).toMatchObject({ from: 15, to: 15, moves: [] });
+      expect(day).toEqual({ debtUpdated: 0, moved: 0 });
+      expect(backfill).toMatchObject({ created: 0, linked: 0 });
+      expect(
+        await db.collection('expenses').find({}).sort({ _id: 1 }).toArray(),
+      ).toEqual(before);
+    });
+
+    it('refuses an ambiguous or unknown name', async () => {
+      await expect(
+        planPaymentDayChange(db, 'Nope', 15, installmentDueDate),
+      ).rejects.toThrow(/found 0/);
+    });
+  });
 });

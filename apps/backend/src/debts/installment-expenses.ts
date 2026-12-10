@@ -94,10 +94,15 @@ export interface BackfillPlan {
 const linkKey = (userId: string, debtId: string, period: string) =>
   `${userId}|${debtId}|${period}`;
 
-/** Reads debts and expenses and works out what is missing. Writes nothing. */
+/**
+ * Reads debts and expenses and works out what is missing. Writes nothing.
+ * `paymentDays` (debt id → day) plans as if a pending payment-day change
+ * were already applied, so new expenses land on the new day.
+ */
 export async function planInstallmentExpenses(
   db: mongo.Db,
   dueDate: DueDateFn,
+  paymentDays: Record<string, number> = {},
 ): Promise<BackfillPlan> {
   const debts = await db.collection<RawDebt>('debts').find({}).toArray();
   const expenses = db.collection<RawExpense>('expenses');
@@ -165,7 +170,7 @@ export async function planInstallmentExpenses(
       if (!paid) {
         plan.create.push({
           ...target,
-          date: dueDate(inst.period, debt.paymentDay),
+          date: dueDate(inst.period, paymentDays[debtId] ?? debt.paymentDay),
         });
         continue;
       }
@@ -295,3 +300,99 @@ async function ensureUniqueLinkIndex(
   return 'created';
 }
 
+// ---------- payment-day change ----------
+
+export interface PaymentDayChange {
+  debtObjectId: mongo.ObjectId;
+  debtId: string;
+  debtName: string;
+  from: number;
+  to: number;
+  // Unpaid installment expenses that move to the new day. Paid ones keep
+  // their date.
+  moves: { expenseId: mongo.ObjectId; period: string; from: Date; to: Date }[];
+}
+
+/**
+ * Plans moving one debt (found by exact name) to a new payment day.
+ * Throws unless exactly one debt has that name. Writes nothing.
+ */
+export async function planPaymentDayChange(
+  db: mongo.Db,
+  debtName: string,
+  day: number,
+  dueDate: DueDateFn,
+): Promise<PaymentDayChange> {
+  if (!Number.isInteger(day) || day < 1 || day > 31) {
+    throw new RangeError(`Payment day must be 1–31, got "${day}"`);
+  }
+  const matches = await db
+    .collection<RawDebt>('debts')
+    .find({ name: debtName })
+    .toArray();
+  if (matches.length !== 1) {
+    throw new Error(
+      `Expected exactly one debt named "${debtName}", found ${matches.length}`,
+    );
+  }
+  const debt = matches[0];
+  const debtId = debt._id.toString();
+  const unpaid = (debt.installments ?? [])
+    .filter((i) => !i.paid)
+    .map((i) => i.period);
+
+  const expenses = await db
+    .collection<RawExpense & { date: Date }>('expenses')
+    .find({
+      userId: debt.userId,
+      debtId,
+      debtPeriod: { $in: unpaid },
+      paid: false,
+    })
+    .toArray();
+  const moves = expenses
+    .map((e) => ({
+      expenseId: e._id,
+      period: e.debtPeriod!,
+      from: e.date,
+      to: dueDate(e.debtPeriod!, day),
+    }))
+    .filter((m) => m.from.getTime() !== m.to.getTime())
+    .sort((a, b) => a.period.localeCompare(b.period));
+
+  return {
+    debtObjectId: debt._id,
+    debtId,
+    debtName,
+    from: debt.paymentDay,
+    to: day,
+    moves,
+  };
+}
+
+/** Applies a payment-day change. Idempotent: every write is conditional. */
+export async function applyPaymentDayChange(
+  db: mongo.Db,
+  change: PaymentDayChange,
+): Promise<{ debtUpdated: number; moved: number }> {
+  const debt = await db
+    .collection('debts')
+    .updateOne(
+      { _id: change.debtObjectId, paymentDay: { $ne: change.to } },
+      { $set: { paymentDay: change.to, updatedAt: new Date() } },
+    );
+  let moved = 0;
+  if (change.moves.length > 0) {
+    const res = await db.collection('expenses').bulkWrite(
+      change.moves.map((m) => ({
+        updateOne: {
+          filter: { _id: m.expenseId, paid: false, date: m.from },
+          update: { $set: { date: m.to, updatedAt: new Date() } },
+        },
+      })),
+      { ordered: false },
+    );
+    moved = res.modifiedCount;
+  }
+  return { debtUpdated: debt.modifiedCount, moved };
+}

@@ -13,12 +13,18 @@
 // link back. Anything else odd (a paid installment with no expense, a linked
 // expense whose paid state disagrees, duplicates) is only reported.
 //
+// Optionally it also moves one debt to a new payment day first
+// (--payment-day "<exact debt name>=<day>"): the debt's paymentDay changes,
+// its unpaid installment expenses move to the new day, paid ones keep their
+// date, and the expenses created below land on the new day.
+//
 // Finally it replaces the old debt-link index with a unique one, so the
 // database itself refuses a second expense for the same debt + period.
 //
 // Usage (from the repo root; reads MONGODB_URI from apps/backend/.env):
 //   npm run migrate:debt-expenses               # dry run (default)
 //   npm run migrate:debt-expenses -- --apply    # write
+//   npm run migrate:debt-expenses -- --payment-day "Mom's cooperative=15" [--apply]
 //
 // Safety:
 // - Every run first exports `debts` and `expenses` (Extended JSON, exact
@@ -37,7 +43,9 @@ import mongoose from 'mongoose';
 import { dayInMonth, localDateKey, localNoon } from '../apps/backend/src/common/dates.ts';
 import {
   applyInstallmentExpenses,
+  applyPaymentDayChange,
   planInstallmentExpenses,
+  planPaymentDayChange,
 } from '../apps/backend/src/debts/installment-expenses.ts';
 
 const MIGRATION_ID = '2026-12-debt-installment-expenses';
@@ -45,7 +53,17 @@ const COLLECTIONS = ['debts', 'expenses'] as const;
 
 const apply = process.argv.includes('--apply');
 
-
+// --payment-day "Name=15"
+const paymentDayArg = (() => {
+  const i = process.argv.indexOf('--payment-day');
+  if (i === -1) return null;
+  const m = /^(.+)=(\d{1,2})$/.exec(process.argv[i + 1] ?? '');
+  if (!m) {
+    console.error('--payment-day expects "<exact debt name>=<day>"');
+    process.exit(1);
+  }
+  return { name: m[1], day: Number(m[2]) };
+})();
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 dotenv.config({ path: join(root, 'apps/backend/.env'), quiet: true });
 
@@ -89,7 +107,26 @@ async function main(): Promise<void> {
 
   await backup(db);
 
-  const plan = await planInstallmentExpenses(db, dueDate);
+  const dayChange = paymentDayArg
+    ? await planPaymentDayChange(db, paymentDayArg.name, paymentDayArg.day, dueDate)
+    : null;
+  if (dayChange) {
+    console.log(
+      `\n  payment day: ${dayChange.debtName} ${dayChange.from} → ${dayChange.to}` +
+        (dayChange.from === dayChange.to ? ' (already set)' : ''),
+    );
+    console.log(`    unpaid expenses to move: ${dayChange.moves.length}`);
+    for (const m of dayChange.moves) {
+      console.log(`      ${m.period}  ${localDateKey(m.from)} → ${localDateKey(m.to)}`);
+    }
+    console.log('    paid expenses keep their date');
+  }
+
+  const plan = await planInstallmentExpenses(
+    db,
+    dueDate,
+    dayChange ? { [dayChange.debtId]: dayChange.to } : {},
+  );
   const today = localDateKey(new Date());
   console.log(`\n  ${plan.installments} installments checked`);
 
@@ -118,6 +155,10 @@ async function main(): Promise<void> {
   }
 
   if (apply) {
+    if (dayChange) {
+      const d = await applyPaymentDayChange(db, dayChange);
+      console.log(`\n  payment day updated: ${d.debtUpdated}, expenses moved: ${d.moved}`);
+    }
     const res = await applyInstallmentExpenses(db, plan);
     console.log(`\n  created ${res.created}, linked ${res.linked}, unique index: ${res.index}`);
     await db.collection<{ _id: string }>('migrations').updateOne(

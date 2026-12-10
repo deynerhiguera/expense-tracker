@@ -158,7 +158,7 @@ server.registerTool(
   {
     title: 'Financial summary',
     description:
-      'Totals of income, expenses and balance between two Bogotá calendar dates (inclusive). "period" is YYYY-MM for a range inside one month, otherwise a range label. With no dates, covers all time.',
+      'Totals of income, expenses (paid and unpaid, debt installments included) and balance between two Bogotá calendar dates (inclusive). "period" is YYYY-MM for a range inside one month, otherwise a range label. With no dates, covers all time.',
     inputSchema: { from: isoDate.optional(), to: isoDate.optional() },
   },
   safe(({ from, to }) => api('GET', '/analytics/summary', undefined, { from, to })),
@@ -200,7 +200,9 @@ server.registerTool(
   {
     title: 'List expenses',
     description:
-      'List expenses, newest first, optionally filtered by date range, category or text in the description.',
+      'List expenses, newest first, optionally filtered by date range, category or text in the description. ' +
+      'Every debt installment is an expense (category "Debts", with debtId and debtPeriod) dated on its due day, ' +
+      'paid or not; an unpaid one dated before today is overdue.',
     inputSchema: {
       from: isoDate.optional(),
       to: isoDate.optional(),
@@ -266,7 +268,7 @@ server.registerTool(
   {
     title: 'Delete expense',
     description:
-      'Delete an expense.',
+      'Delete an expense. Debt installment expenses cannot be deleted; change the debt instead.',
     inputSchema: { id },
     annotations: { destructiveHint: true },
   },
@@ -387,13 +389,16 @@ server.registerTool(
   {
     title: 'Mark debt installment paid',
     description:
-      'Mark one installment of a debt as paid or unpaid. Paying records it as an expense ' +
-      '(category "Debts") dated the day it was paid; un-paying removes that expense.',
+      'Mark one installment of a debt as paid or unpaid. Every installment already has an ' +
+      'expense (category "Debts") dated on its due day; this marks that expense paid or ' +
+      'unpaid to match. It is never removed.',
     inputSchema: {
       id: id.describe('Debt id'),
       period: period.describe('Installment month, YYYY-MM'),
       paid: z.boolean().default(true),
-      paidOn: isoDate.optional().describe('Day the money left, YYYY-MM-DD (Bogotá). Defaults to today.'),
+      paidOn: isoDate
+        .optional()
+        .describe('Ignored, kept for compatibility: the expense stays dated on the due day.'),
     },
     annotations: { idempotentHint: true },
   },

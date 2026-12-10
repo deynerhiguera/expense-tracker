@@ -17,8 +17,8 @@ interface DebtsStore {
   addDebt: (debt: NewDebtInput) => Promise<void>;
   updateDebt: (id: string, patch: DebtPatch) => Promise<void>;
   deleteDebt: (id: string) => Promise<void>;
-  // Toggle a single installment month paid/unpaid (optimistic). Paying
-  // records an expense; un-paying removes it.
+  // Toggle a single installment month paid/unpaid (optimistic). Its expense
+  // follows: paid or unpaid, never removed.
   togglePeriod: (id: string, period: string) => Promise<void>;
 }
 
@@ -41,6 +41,8 @@ export const useDebtsStore = create<DebtsStore>((set, get) => ({
   addDebt: async (debt) => {
     const created = await debtsService.create(debt);
     set((state) => ({ debts: [...state.debts, created] }));
+    // Each installment got its expense.
+    await useExpenseStore.getState().fetchExpenses();
   },
 
   updateDebt: async (id, patch) => {
@@ -48,11 +50,14 @@ export const useDebtsStore = create<DebtsStore>((set, get) => ({
     set((state) => ({
       debts: state.debts.map((d) => (idOf(d) === id ? updated : d)),
     }));
+    await useExpenseStore.getState().fetchExpenses();
   },
 
   deleteDebt: async (id) => {
     await debtsService.delete(id);
     set((state) => ({ debts: state.debts.filter((d) => idOf(d) !== id) }));
+    // Its unpaid installment expenses went with it.
+    await useExpenseStore.getState().fetchExpenses();
   },
 
   togglePeriod: async (id, period) => {
@@ -76,7 +81,7 @@ export const useDebtsStore = create<DebtsStore>((set, get) => ({
     try {
       await debtsService.setInstallmentPaid(id, period, paid);
       // The linked expense changed server-side; refresh so the expenses page
-      // and the dashboard's real number pick it up.
+      // and the dashboard pick it up.
       await useExpenseStore.getState().fetchExpenses();
     } catch (error) {
       // Revert on failure.

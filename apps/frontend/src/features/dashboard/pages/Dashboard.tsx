@@ -174,8 +174,8 @@ export const Dashboard: React.FC = () => {
       .slice(0, 8);
   }, [inRange, endOfToday]);
 
-  // Loan installments still owed for the selected range: the ones due in it
-  // plus any earlier months you skipped (paid ones are already expenses).
+  // Installments due in the range are expenses already (paid or not); this
+  // adds the earlier months you skipped, which are still owed.
   const installments = useMemo(() => openInstallments(loans, range), [loans, range]);
 
   const totalExpenses = summary?.expenses ?? 0;
@@ -292,7 +292,6 @@ export const Dashboard: React.FC = () => {
       <RealNumberCard
         income={totalIncome}
         expenses={totalExpenses}
-        installmentsDue={installments.dueTotal}
         installmentsBehind={installments.behindTotal}
         behindCount={installments.behind.length}
         rangeLabel={describeRange(range, dateRange.preset)}

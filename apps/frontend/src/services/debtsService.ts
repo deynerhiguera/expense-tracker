@@ -46,8 +46,8 @@ export const debtsService = {
     return response.data;
   },
 
-  // Mark one installment paid/unpaid; the backend records (or removes) the
-  // matching expense so it shows on the expenses page and in the real number.
+  // Mark one installment paid/unpaid; the backend marks its expense (which
+  // always exists, in the installment's month) paid/unpaid to match.
   setInstallmentPaid: async (
     id: string,
     period: string,

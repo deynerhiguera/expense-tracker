@@ -4,11 +4,11 @@ import { formatCurrency } from '../../../utils/format';
 
 interface RealNumberCardProps {
   income: number;
+  // Includes every debt installment due in the range, paid or not: each
+  // installment is recorded as an expense in its own month.
   expenses: number;
-  // Loan installments due in the selected range that are still unpaid.
-  // Paid installments are already recorded as expenses.
-  installmentsDue: number;
-  // Unpaid installments from earlier months you skipped — still owed.
+  // Unpaid installments from earlier months you skipped — still owed, but
+  // outside the range's expenses.
   installmentsBehind: number;
   behindCount: number;
   rangeLabel: string;
@@ -34,12 +34,11 @@ const Row: React.FC<{ label: string; value: number; sign?: string }> = ({
 export const RealNumberCard: React.FC<RealNumberCardProps> = ({
   income,
   expenses,
-  installmentsDue,
   installmentsBehind,
   behindCount,
   rangeLabel,
 }) => {
-  const left = income - expenses - installmentsDue - installmentsBehind;
+  const left = income - expenses - installmentsBehind;
   const positive = left >= 0;
   const pct = income > 0 ? (left / income) * 100 : 0;
 
@@ -69,8 +68,7 @@ export const RealNumberCard: React.FC<RealNumberCardProps> = ({
         </div>
         <div className="mono text-xs space-y-1.5 md:min-w-[320px] md:border-l md:border-zinc-100 md:pl-6">
           <Row label="income" value={income} />
-          <Row label="expenses" value={expenses} sign="−" />
-          <Row label="installments still due" value={installmentsDue} sign="−" />
+          <Row label="expenses (incl. installments)" value={expenses} sign="−" />
           {installmentsBehind > 0 && (
             <div className="flex items-baseline justify-between gap-6">
               <span className="text-rose-600">

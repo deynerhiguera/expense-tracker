@@ -11,14 +11,16 @@ const monthLabel = (period: string): string =>
     .toLocaleDateString('es-CO', { timeZone: APP_TIME_ZONE, month: 'short', year: '2-digit' })
     .replace('.', '');
 
-// Bridge between the debts page and the expenses list: every unpaid
-// installment that weighs on the selected period, with a one-click "pay"
-// that marks it paid on the debts page and records it as an expense here.
+// Reminder of installments still unpaid from months before the selected
+// period. Installments due inside the period are already rows of the
+// expenses list (every installment is an expense); these live in earlier
+// months, so they'd be out of sight. "pay" marks the installment and its
+// expense paid.
 export const InstallmentsToPay: React.FC<{ open: OpenInstallments }> = ({ open }) => {
   const togglePeriod = useDebtsStore((s) => s.togglePeriod);
   const [busy, setBusy] = React.useState<string | null>(null);
 
-  const items = [...open.behind, ...open.due];
+  const items = open.behind;
   if (items.length === 0) return null;
 
   const pay = async (item: OpenInstallment) => {
@@ -33,13 +35,8 @@ export const InstallmentsToPay: React.FC<{ open: OpenInstallments }> = ({ open }
 
   return (
     <Card
-      title="// installments to pay"
-      subtitle={
-        `${formatCurrency(open.dueTotal)} due this period` +
-        (open.behind.length > 0
-          ? ` · ${formatCurrency(open.behindTotal)} behind`
-          : '')
-      }
+      title="// overdue installments from earlier months"
+      subtitle={`${items.length} unpaid · ${formatCurrency(open.behindTotal)} behind`}
     >
       <ul className="divide-y divide-zinc-100">
         {items.map((item) => {

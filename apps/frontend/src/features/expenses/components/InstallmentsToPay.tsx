@@ -3,13 +3,8 @@ import { AlertTriangle, Check, Landmark } from 'lucide-react';
 import { Card } from '../../../components/ui';
 import { useDebtsStore } from '../../../stores/debtsStore';
 import type { OpenInstallment, OpenInstallments } from '../../../utils/installments';
-import { formatCurrency, formatDate } from '../../../utils/format';
-import { APP_TIME_ZONE, firstDayOfMonth, localNoon } from '../../../utils/dates';
-
-const monthLabel = (period: string): string =>
-  localNoon(firstDayOfMonth(period))
-    .toLocaleDateString('es-CO', { timeZone: APP_TIME_ZONE, month: 'short', year: '2-digit' })
-    .replace('.', '');
+import { formatCurrency } from '../../../utils/format';
+import { formatDayLabel } from '../../../utils/debts';
 
 // Reminder of installments still unpaid from months before the selected
 // period. Installments due inside the period are already rows of the
@@ -57,8 +52,7 @@ export const InstallmentsToPay: React.FC<{ open: OpenInstallments }> = ({ open }
                     item.behind ? 'text-rose-600' : 'text-zinc-500'
                   }`}
                 >
-                  {monthLabel(item.installment.period)} · due{' '}
-                  {formatDate(item.due)}
+                  due {formatDayLabel(item.due)}
                   {item.behind && ' · behind'}
                 </span>
               </div>

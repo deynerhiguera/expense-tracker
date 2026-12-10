@@ -103,7 +103,8 @@ const toLocalDay = (s: string): Date | null => {
 const formatMonth = (m: string): string => {
   const d = m ? toLocalDay(m) : null;
   if (!d) return m;
-  return d.toLocaleDateString('en-US', { timeZone: APP_TIME_ZONE, month: 'short', year: '2-digit' });
+  // "Dec 2025": a 2-digit year ("Dec 25") reads like a day.
+  return d.toLocaleDateString('en-US', { timeZone: APP_TIME_ZONE, month: 'short', year: 'numeric' });
 };
 
 const formatDateShort = (dateStr: string): string => {

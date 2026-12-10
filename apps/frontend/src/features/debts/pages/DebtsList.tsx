@@ -6,14 +6,12 @@ import { useDebtsStore } from '../../../stores/debtsStore';
 import type { Debt, Installment } from '../../../services/debtsService';
 import { formatCompact, formatCurrency } from '../../../utils/format';
 import {
-  APP_TIME_ZONE,
   dayInMonth,
-  firstDayOfMonth,
   localMonthKey,
-  localNoon,
   startOfLocalDay,
   todayKey,
 } from '../../../utils/dates';
+import { installmentDueLabel } from '../../../utils/debts';
 
 // ── Date helpers ──
 const startOfToday = (): Date => startOfLocalDay(todayKey());
@@ -22,12 +20,6 @@ const startOfToday = (): Date => startOfLocalDay(todayKey());
 // the last day of the month (e.g. day 31 in a 30-day month).
 const dueDate = (period: string, paymentDay: number): Date =>
   startOfLocalDay(dayInMonth(period, paymentDay));
-
-const monthLabel = (period: string): string => {
-  return localNoon(firstDayOfMonth(period))
-    .toLocaleDateString('es-CO', { timeZone: APP_TIME_ZONE, month: 'short', year: '2-digit' })
-    .replace('.', '');
-};
 
 interface DebtStats {
   total: number;
@@ -284,6 +276,7 @@ const DebtCard: React.FC<{
           <div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-6 gap-1.5">
             {debt.installments.map((inst, i) => {
               const due = dueDate(inst.period, debt.paymentDay);
+              const dueLabel = installmentDueLabel(inst.period, debt.paymentDay);
               const overdue = !inst.paid && due < today;
               const cls = inst.paid
                 ? 'bg-emerald-50 border-emerald-300 text-emerald-700 hover:bg-emerald-100'
@@ -296,13 +289,13 @@ const DebtCard: React.FC<{
                 <button
                   key={inst.period}
                   onClick={() => onToggle(inst.period)}
-                  title={`Installment ${i + 1} · due ${due.toLocaleDateString('es-CO', { timeZone: APP_TIME_ZONE })} · ${formatCurrency(inst.amount)}`}
+                  title={`Installment ${i + 1} · due ${dueLabel} · ${formatCurrency(inst.amount)}`}
                   className={`mono rounded border px-1.5 py-1.5 flex flex-col items-center gap-0.5 transition-colors ${cls} ${
                     isThisMonth ? 'ring-1 ring-[color:var(--accent)]' : ''
                   }`}
                 >
-                  <span className="text-[10px] tabular-nums">
-                    {monthLabel(inst.period)}
+                  <span className="text-[10px] tabular-nums whitespace-nowrap">
+                    {dueLabel}
                   </span>
                   <span className="text-[9px] tabular-nums opacity-70">
                     {formatCompact(inst.amount)}

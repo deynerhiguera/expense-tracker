@@ -4,6 +4,10 @@
 // esbuild can't inline), builds the frontend, and stages both into
 // apps/desktop/resources/ so electron-builder can bundle them as
 // extraResources (see electron-builder.yml). Run via `npm run package:mac`.
+//
+// Remote mode: with EXPENSE_TRACKER_API_URL set (e.g. the Render backend), the
+// frontend is built against that URL and no backend or .env is packaged; the
+// app then skips starting a local backend (see resources/app-config.json).
 'use strict';
 const { execSync } = require('node:child_process');
 const esbuild = require('esbuild');
@@ -16,9 +20,11 @@ const backendDir = path.join(repoRoot, 'apps', 'backend');
 const frontendDir = path.join(repoRoot, 'apps', 'frontend');
 const resourcesDir = path.join(desktopDir, 'resources');
 
-function run(cmd, cwd) {
+const remoteApiUrl = process.env.EXPENSE_TRACKER_API_URL || null;
+
+function run(cmd, cwd, env = process.env) {
   console.log(`$ ${cmd}`);
-  execSync(cmd, { cwd, stdio: 'inherit' });
+  execSync(cmd, { cwd, stdio: 'inherit', env });
 }
 
 function rmrf(p) {
@@ -29,16 +35,28 @@ function copyDir(from, to) {
   fs.cpSync(from, to, { recursive: true });
 }
 
+console.log('› Staging resources/backend');
+rmrf(path.join(resourcesDir, 'backend'));
+fs.mkdirSync(path.join(resourcesDir, 'backend'), { recursive: true });
+fs.writeFileSync(
+  path.join(resourcesDir, 'app-config.json'),
+  JSON.stringify({ apiUrl: remoteApiUrl }, null, 2) + '\n',
+);
+
+if (remoteApiUrl) {
+  console.log(`› Remote mode: building the frontend against ${remoteApiUrl} (no local backend, no .env)`);
+  run('npm run build --workspace=apps/frontend', repoRoot, { ...process.env, VITE_API_URL: remoteApiUrl });
+  stageFrontend();
+  console.log('✓ Resources staged (remote mode)');
+  process.exit(0);
+}
+
 console.log('› Building backend (nest build / tsc — must run before bundling: esbuild alone');
 console.log('  does not support emitDecoratorMetadata, which Nest DI relies on)');
 run('npm run build --workspace=apps/backend', repoRoot);
 
 console.log('› Building frontend');
 run('npm run build --workspace=apps/frontend', repoRoot);
-
-console.log('› Staging resources/backend');
-rmrf(path.join(resourcesDir, 'backend'));
-fs.mkdirSync(path.join(resourcesDir, 'backend'), { recursive: true });
 
 console.log('› Bundling the compiled backend (dist/main.js) into a single file with esbuild');
 // Bundles already-compiled JS, not the .ts sources: esbuild doesn't support
@@ -82,8 +100,12 @@ if (!fs.existsSync(backendEnvPath)) {
 }
 fs.copyFileSync(backendEnvPath, path.join(resourcesDir, 'backend', '.env'));
 
-console.log('› Staging resources/frontend-dist');
-rmrf(path.join(resourcesDir, 'frontend-dist'));
-copyDir(path.join(frontendDir, 'dist'), path.join(resourcesDir, 'frontend-dist'));
+stageFrontend();
 
 console.log('✓ Resources staged');
+
+function stageFrontend() {
+  console.log('› Staging resources/frontend-dist');
+  rmrf(path.join(resourcesDir, 'frontend-dist'));
+  copyDir(path.join(frontendDir, 'dist'), path.join(resourcesDir, 'frontend-dist'));
+}

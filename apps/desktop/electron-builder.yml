@@ -17,6 +17,8 @@ extraResources:
       - '!**/.DS_Store'
   - from: resources/frontend-dist
     to: frontend-dist
+  - from: resources/app-config.json
+    to: app-config.json
 mac:
   target:
     - target: dir

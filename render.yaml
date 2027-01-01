@@ -1,11 +1,11 @@
-# Render Blueprint: the always-on backend and the web app.
+# Render Blueprint: the backend and the web app (both on free plans).
 # Setup and the values to fill in: README.md, "Deployment (Render)".
 # Both services redeploy on every push to main.
 services:
   - type: web
     name: expense-tracker-api
     runtime: node
-    plan: starter # always on (the free plan sleeps after 15 min idle)
+    plan: free # sleeps after 15 min idle; the next request waits ~30-60 s while it wakes
     region: virginia # same AWS region as the Atlas cluster (us-east-1)
     branch: main
     buildCommand: npm ci --include=dev && npm run build --workspace=apps/backend

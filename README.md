@@ -61,7 +61,7 @@ Common causes: the path in `args` no longer exists (folder renamed or moved), or
 
 | Service | What | Plan |
 |---|---|---|
-| `expense-tracker-api` | NestJS backend, `/health` health check | Starter (always on) |
+| `expense-tracker-api` | NestJS backend, `/health` health check | Free (sleeps after 15 min idle) |
 | `expense-tracker-web` | the web app (static site) | Free |
 
 The database stays in MongoDB Atlas (AWS us-east-1, so both services run in Render's `virginia` region).
@@ -76,6 +76,8 @@ The database stays in MongoDB Atlas (AWS us-east-1, so both services run in Rend
 3. Check `https://<backend-url>/health` returns `"db":"up"`, then sign in on the web app URL.
 
 `/auth/login` allows 5 attempts per minute per IP.
+
+On the free plan the backend sleeps after 15 minutes without requests. The first request after that (app, web or Claude) takes about 30-60 seconds while it wakes up; no card is needed.
 
 ### Mac app against the deployed backend
 

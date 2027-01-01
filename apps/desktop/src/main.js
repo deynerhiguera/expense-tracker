@@ -24,6 +24,15 @@ const frontendDistDir = isPackaged
   ? path.join(process.resourcesPath, 'frontend-dist')
   : path.join(__dirname, '..', '..', 'frontend', 'dist');
 
+// Written by scripts/prepare-resources.js. apiUrl set = remote mode: the
+// frontend already talks to that URL, so no local backend is started.
+const appConfigPath = isPackaged
+  ? path.join(process.resourcesPath, 'app-config.json')
+  : path.join(__dirname, '..', 'resources', 'app-config.json');
+const remoteApiUrl = fs.existsSync(appConfigPath)
+  ? JSON.parse(fs.readFileSync(appConfigPath, 'utf8')).apiUrl
+  : null;
+
 let backendProcess = null;
 let staticServer = null;
 let mainWindow = null;
@@ -156,7 +165,7 @@ app.whenReady().then(async () => {
   Menu.setApplicationMenu(null);
   try {
     await startStaticServer();
-    await startBackend();
+    if (!remoteApiUrl) await startBackend();
     createWindow();
   } catch (err) {
     console.error('Failed to start Expense Tracker:', err);

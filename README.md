@@ -81,8 +81,10 @@ On the free plan the backend sleeps after 15 minutes without requests. The first
 
 ### Mac app against the deployed backend
 
+Put the backend URL in `apps/desktop/.env` (git-ignored) once:
+
 ```bash
-EXPENSE_TRACKER_API_URL=https://<backend-url> npm run desktop:install
+EXPENSE_TRACKER_API_URL=https://<backend-url>
 ```
 
-This builds the app in remote mode: it shows the web app pointed at that URL and neither starts a local backend nor packages `apps/backend/.env`. Without the variable, `npm run desktop:install` builds the original fully local app.
+Then `npm run desktop:install` builds the app in remote mode: it shows the web app pointed at that URL and neither starts a local backend nor packages `apps/backend/.env`. To build the original fully local app instead, run `EXPENSE_TRACKER_API_URL=local npm run desktop:install` (a value in the shell overrides the file).

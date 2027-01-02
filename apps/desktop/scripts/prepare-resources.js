@@ -8,8 +8,11 @@
 // Remote mode: with EXPENSE_TRACKER_API_URL set (e.g. the Render backend), the
 // frontend is built against that URL and no backend or .env is packaged; the
 // app then skips starting a local backend (see resources/app-config.json).
+// The variable can live in apps/desktop/.env (git-ignored); a value in the
+// shell wins, and EXPENSE_TRACKER_API_URL=local forces the fully local app.
 'use strict';
 const { execSync } = require('node:child_process');
+const { parseEnv } = require('node:util');
 const esbuild = require('esbuild');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -20,7 +23,13 @@ const backendDir = path.join(repoRoot, 'apps', 'backend');
 const frontendDir = path.join(repoRoot, 'apps', 'frontend');
 const resourcesDir = path.join(desktopDir, 'resources');
 
-const remoteApiUrl = process.env.EXPENSE_TRACKER_API_URL || null;
+const desktopEnvPath = path.join(desktopDir, '.env');
+const desktopEnv = fs.existsSync(desktopEnvPath)
+  ? parseEnv(fs.readFileSync(desktopEnvPath, 'utf8'))
+  : {};
+const apiUrlSetting =
+  process.env.EXPENSE_TRACKER_API_URL ?? desktopEnv.EXPENSE_TRACKER_API_URL;
+const remoteApiUrl = apiUrlSetting && apiUrlSetting !== 'local' ? apiUrlSetting : null;
 
 function run(cmd, cwd, env = process.env) {
   console.log(`$ ${cmd}`);
